@@ -2333,20 +2333,22 @@
 
         float splashFlash = 0.0;
         float splashExtend = 0.0;
+        float blastBoost = 0.0;
         if (uSplash > 0.001) {
           float splashLag = clamp((1.0 - hFrac) * 0.16 + delay * 0.16, 0.0, 0.32);
           float sp = clamp((uSplash - splashLag) / (1.0 - splashLag), 0.0, 1.0);
           float spEase = sstep(0.0, 1.0, sp);
           splashExtend = spEase;
           splashFlash = sin(3.14159265 * sp);
+          blastBoost = max(0.0, uSplash - 1.0);
 
           vec3 splashCtr = vec3(0.0, -0.08, 0.0);
           vec3 radialVec = worldPos - splashCtr;
           vec3 splashDir = normalize(radialVec + aNormal * 0.32 + vec3(0.0001, 0.12, 0.0001));
           float rndHash = fract(sin(aMeta.y * 12.9898 + delay * 78.233) * 43758.5453);
-          float burstR = spEase * (1.25 + 2.15 * rndHash);
+          float burstR = spEase * (1.25 + 2.15 * rndHash) * (1.0 + 0.95 * blastBoost);
           vec3 splPos = worldPos + splashDir * burstR;
-          splPos.y += 0.42 * splashFlash + (rndHash - 0.35) * 0.95 * spEase;
+          splPos.y += 0.42 * splashFlash + (rndHash - 0.35) * 0.95 * spEase * (1.0 + 0.65 * blastBoost);
 
           float spAng = swirlDir * (2.2 + 1.5 * delay) * spEase;
           float scA = cos(spAng);
@@ -2362,8 +2364,9 @@
             splPos.x * ssA + splPos.z * scA
           ) + drift;
 
-          vec3 splashTint = mix(transSpectrum * 1.30, vec3(1.0, 0.94, 0.84), 0.35);
-          finalCol = mix(finalCol, splashTint, 0.52 * splashFlash) * (1.0 + 0.85 * splashFlash);
+          vec3 splashTint = mix(transSpectrum * 1.30, vec3(1.0, 0.94, 0.84), 0.35 + 0.35 * blastBoost);
+          finalCol = mix(finalCol, splashTint, clamp(0.52 * splashFlash + 0.45 * blastBoost * spEase, 0.0, 0.90))
+                   * (1.0 + 0.85 * splashFlash + 1.15 * blastBoost * spEase);
         }
 
         vec3 rel = worldPos - uCamPos;
@@ -2385,7 +2388,7 @@
 
         float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.45, 1.45);
         float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 9.0 * uDofStrength * (uPixelHeight / 1920.0);
-        float ptSize = clamp(2.1 + coc * 2.1 + 0.85 * mix(codeBurst, weaveBurst, handoff) + 1.45 * splashFlash + 0.55 * splashExtend, 1.8, 22.0);
+        float ptSize = clamp(2.1 + coc * 2.1 + 0.85 * mix(codeBurst, weaveBurst, handoff) + 1.45 * splashFlash + 0.55 * splashExtend + 1.80 * blastBoost * splashExtend, 1.8, 22.0);
         gl_PointSize = ptSize;
 
         float energyScale = (2.1 * 2.1) / (ptSize * ptSize);
@@ -2839,7 +2842,7 @@
         float syNdc = cy / (cz * uFovTan);
         gl_Position = vec4(sxNdc, syNdc, clamp((cz - 0.35) / 25.0, 0.0, 1.0) * 2.0 - 1.0, 1.0);
 
-        float shimmer = (0.84 + 0.28 * sin(uTime * 3.8 + aOrbit0.z + aLocal.z * 18.0)) * (1.0 + 0.35 * sin(3.14159265 * uSplash));
+        float shimmer = (0.84 + 0.28 * sin(uTime * 3.8 + aOrbit0.z + aLocal.z * 18.0)) * (1.0 + 0.35 * sin(3.14159265 * min(uSplash, 1.0)));
         float hMix = 0.5 + 0.5 * sin(uTime * 2.4 + aOrbit0.z * 2.0);
         vec3 goldShiftCol = mix(uShiftGold, uShiftOrange, hMix);
         vec3 col = mix(aCol, goldShiftCol, uPaletteShift * 0.72);
@@ -3344,12 +3347,10 @@
       bloomMix: 0.0,
       bloomVal: 1.0,
       isClosedFist: false,
+      twoHandBlastActive: false,
       targetSplash: 0.0,
       splash: 0.0,
       splashAge: 0.0,
-      twoHandAnchorSpan: null,
-      twoHandAnchorZoom: 1.0,
-      twoHandZoomLocked: false,
       lastPalmX: null,
       lastMotionMs: 0,
       peaceHoldFrames: 0,
@@ -3449,7 +3450,11 @@
       const isPeace = fIdx.up && fMid.up && fRng.curled && fPnk.curled;
       const isDialPoint = fIdx.up && fMid.curled && fRng.curled && fPnk.curled;
 
-      if (openness < 0.28 && simTime >= 5.0) {
+      if (secondLm && simTime >= 5.0) {
+        handState.isClosedFist = false;
+        handState.lastClosedPalmX = null;
+        handState.openAz = (palmX - 0.5) * 4.8;
+      } else if (openness < 0.28 && simTime >= 5.0) {
         handState.isClosedFist = true;
         handState.targetSplash = 1.0;
         handState.targetBloom = 0.12;
@@ -3539,8 +3544,9 @@
 
       handState.targetAz = handState.openAz + handState.grabAz + handState.dialAz;
 
-      // 3) Zoom In & Zoom Out (2-hand spread/bring-together OR 1-hand pinch/wide-spread, gated away from closed fist & peace)
-      if (secondLm && !handState.isClosedFist) {
+      // 3) Combine 2 hands -> BLAST outward; Separate hands by distance -> Reverse back into bouquet
+      //    & 1-hand OK pinch / wide stretch -> Zoom In / Zoom Out
+      if (secondLm && simTime >= 5.0) {
         const sWrist = secondLm[0];
         const sMidMcp = secondLm[9];
         const sPalmSize = Math.max(0.06, Math.hypot(sMidMcp.x - sWrist.x, sMidMcp.y - sWrist.y));
@@ -3548,26 +3554,25 @@
         const sPalmY = (sWrist.y + secondLm[5].y + sMidMcp.y + secondLm[13].y + secondLm[17].y) * 0.2;
         const avgPalm = Math.max(0.06, (palmSize + sPalmSize) * 0.5);
         const relSpan = Math.hypot(sPalmX - palmX, sPalmY - palmY) / avgPalm;
-        if (handState.twoHandAnchorSpan === null) {
-          handState.twoHandAnchorSpan = Math.max(0.35, relSpan);
-          handState.twoHandAnchorZoom = handState.targetZoom;
+
+        const blastU = Math.max(0.0, Math.min(1.0, (2.75 - relSpan) / 1.70));
+        handState.twoHandBlastActive = true;
+        handState.targetSplash = blastU * 1.28;
+        handState.targetBloom = Math.max(0.12, 1.0 - blastU * 0.88);
+        if (blastU > 0.05) {
+          handState.targetZoom = 1.0;
         }
-        const ratio = handState.twoHandAnchorSpan / Math.max(0.28, relSpan);
-        handState.targetZoom = Math.max(0.34, Math.min(2.25, handState.twoHandAnchorZoom * Math.pow(ratio, 1.25)));
-        handState.twoHandZoomLocked = true;
       } else {
-        handState.twoHandAnchorSpan = null;
+        handState.twoHandBlastActive = false;
         if (!handState.isClosedFist && !isPeace) {
           const pinchNorm = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
           if (pinchNorm < 0.44) {
             const inU = Math.max(0.0, Math.min(1.0, (pinchNorm - 0.16) / 0.28));
             handState.targetZoom = 0.34 + inU * 0.66;
-            handState.twoHandZoomLocked = false;
           } else if (pinchNorm > 1.18) {
             const outU = Math.max(0.0, Math.min(1.0, (pinchNorm - 1.18) / 0.38));
             handState.targetZoom = 1.0 + outU * 1.20;
-            handState.twoHandZoomLocked = false;
-          } else if (!handState.twoHandZoomLocked) {
+          } else {
             handState.targetZoom = 1.0;
           }
         }
@@ -3615,7 +3620,7 @@
               processHandLandmarks(res.landmarks[0], nowMs, res.landmarks[1] || null);
             } else if (nowMs - handState.lastSeenMs > 450) {
               handState.active = false;
-              handState.twoHandAnchorSpan = null;
+              handState.twoHandBlastActive = false;
             }
           } catch (_) {}
         }
@@ -3630,8 +3635,7 @@
         handState.targetEl += (0.0 - handState.targetEl) * decayK;
         handState.targetZoom += (1.0 - handState.targetZoom) * decayK;
         handState.bloomMix += (0.0 - handState.bloomMix) * (1.0 - Math.exp(-1.4 * dt));
-        handState.twoHandAnchorSpan = null;
-        handState.twoHandZoomLocked = false;
+        handState.twoHandBlastActive = false;
         handState.lastClosedPalmX = null;
         handState.lastKnobAng = null;
         handState.dialAnchorX = null;
@@ -3653,8 +3657,8 @@
       handState.bloomVal += (handState.targetBloom - handState.bloomVal) * (1.0 - Math.exp(-4.2 * dt));
 
       const spK = handState.targetSplash > handState.splash
-        ? (1.0 - Math.exp(-7.8 * dt))
-        : (1.0 - Math.exp(-3.1 * dt));
+        ? (1.0 - Math.exp(-8.5 * dt))
+        : (1.0 - Math.exp(-4.2 * dt));
       handState.splash += (handState.targetSplash - handState.splash) * spK;
       if (handState.splash > 0.002) {
         handState.splashAge += dt;
@@ -3700,7 +3704,6 @@
         handState.dialAz = 0.0;
         handState.targetAz = 0.0;
         handState.targetZoom = 1.0;
-        handState.twoHandZoomLocked = false;
       }
     });
 
@@ -3772,7 +3775,6 @@
       handState.grabAz = 0.0;
       handState.targetAz = 0.0;
       handState.targetZoom = 1.0;
-      handState.twoHandZoomLocked = false;
       requestExclusiveFullscreen();
     });
 
