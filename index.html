@@ -1811,9 +1811,9 @@
         }
       }
 
-      // 10. Swarm of Luminous Butterflies Looping the Bouquet (26 x 166 = 4,316 pts)
-      const N_BUTTERFLIES = 26;
-      const PTS_PER_FLY = 166;
+      // 10. Swarm of Dense Luminous Butterflies Looping the Bouquet (40 x 788 = 31,520 pts)
+      const N_BUTTERFLIES = 40;
+      const PTS_PER_FLY = 788;
       const PTS_FLY = N_BUTTERFLIES * PTS_PER_FLY;
       const flyLocal = new Float32Array(PTS_FLY * 4);   // lx, ly, lz, side (-1, 0, +1)
       const flyOrbit0 = new Float32Array(PTS_FLY * 4);  // baseRadius, orbitSpeed, phase0, yCenter
@@ -1837,88 +1837,112 @@
       }
 
       for (let b = 0; b < N_BUTTERFLIES; b++) {
-        const isHaloSwarm = b >= 14;
+        const tier = b % 5; // 0,1=mid/lower orbit, 2,3=upper halo, 4=inner dome flutter
         const dir = b % 2 === 0 ? 1.0 : -1.0;
-        const baseRadius = isHaloSwarm ? (1.15 + rng() * 0.72) : (1.56 + rng() * 0.68);
-        const radAmp = isHaloSwarm ? (0.18 + rng() * 0.14) : (0.12 + rng() * 0.14);
-        const orbitSpeed = dir * (0.44 + rng() * 0.36);
-        const phase0 = (b / N_BUTTERFLIES) * Math.PI * 2 + rng() * 0.45;
-        const yCenter = isHaloSwarm ? (0.78 + rng() * 0.62) : (-0.35 + rng() * 1.15);
-        const radFreq = 0.72 + rng() * 0.68;
-        const yAmp = isHaloSwarm ? (0.22 + rng() * 0.26) : (0.28 + rng() * 0.38);
-        const yFreq = 0.85 + rng() * 0.75;
+        let baseRadius, radAmp, yCenter, yAmp;
+        if (tier <= 1) {
+          baseRadius = 1.48 + rng() * 0.78;
+          radAmp = 0.12 + rng() * 0.15;
+          yCenter = -0.40 + rng() * 1.15;
+          yAmp = 0.28 + rng() * 0.36;
+        } else if (tier <= 3) {
+          baseRadius = 1.05 + rng() * 0.85;
+          radAmp = 0.16 + rng() * 0.16;
+          yCenter = 0.72 + rng() * 0.68;
+          yAmp = 0.22 + rng() * 0.28;
+        } else {
+          baseRadius = 1.24 + rng() * 0.34;
+          radAmp = 0.10 + rng() * 0.10;
+          yCenter = 0.18 + rng() * 0.88;
+          yAmp = 0.20 + rng() * 0.24;
+        }
+        const orbitSpeed = dir * (0.42 + rng() * 0.38);
+        const phase0 = (b / N_BUTTERFLIES) * Math.PI * 2 + rng() * 0.35;
+        const radFreq = 0.70 + rng() * 0.70;
+        const yFreq = 0.82 + rng() * 0.78;
         const o0 = [baseRadius, orbitSpeed, phase0, yCenter];
         const o1 = [radAmp, radFreq, yAmp, yFreq];
 
-        const s = 0.105 + rng() * 0.062;
+        const s = 0.108 + rng() * 0.064;
         const flapSp = 8.4 + rng() * 3.8;
         const flapPh = rng() * Math.PI * 2;
         const flapAmp = 0.68 + rng() * 0.22;
         const wingStyle = (b % 3) + 1;
 
-        for (let k = 0; k < 14; k++) {
-          const tb = k / 13.0;
-          const lz = (-0.52 + tb * 0.90) * s;
-          const thickness = k >= 12 ? 0.036 : (0.022 + 0.020 * Math.sin(tb * Math.PI));
+        // 1) Dense body, thorax & head (36 pts)
+        for (let k = 0; k < 36; k++) {
+          const tb = k / 35.0;
+          const lz = (-0.54 + tb * 0.92) * s;
+          const thickness = k >= 31 ? 0.042 : (0.022 + 0.024 * Math.sin(tb * Math.PI));
           const lx = randn(rng) * thickness * s;
-          const ly = randn(rng) * thickness * 0.7 * s;
-          pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.0, k >= 12 ? 1.65 : 1.15, flapSp, flapPh, flapAmp);
+          const ly = randn(rng) * thickness * 0.72 * s;
+          pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.0, k >= 31 ? 1.25 : 0.78, flapSp, flapPh, flapAmp);
         }
 
+        // 2) Graceful antennae (2 x 16 = 32 pts)
         for (const sgn of [-1.0, 1.0]) {
-          for (let k = 0; k < 7; k++) {
-            const ta = (k + 1) / 7.0;
-            const lx = sgn * (0.035 + 0.19 * Math.pow(ta, 1.28)) * s;
+          for (let k = 0; k < 16; k++) {
+            const ta = (k + 1) / 16.0;
+            const lx = sgn * (0.032 + 0.19 * Math.pow(ta, 1.28)) * s;
             const ly = (0.05 + 0.17 * Math.sin(ta * 2.15)) * s;
-            const lz = (0.36 + 0.34 * ta) * s;
-            pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.4, k === 6 ? 1.65 : 0.95, flapSp, flapPh, flapAmp);
+            const lz = (0.36 + 0.35 * ta) * s;
+            pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.4, k >= 14 ? 1.20 : 0.62, flapSp, flapPh, flapAmp);
           }
         }
 
+        // 3) Dense Left & Right Forewings & Hindwings (360 pts per side)
         for (const sgn of [-1.0, 1.0]) {
-          for (let k = 0; k < 42; k++) {
+          // Forewing (220 pts: 130 dense fill, 56 luminous wingtip/rim, 34 radiating veins)
+          for (let k = 0; k < 220; k++) {
             let eta, rf, br, mixT;
-            if (k < 20) {
+            if (k < 130) {
               eta = rng();
-              rf = Math.sqrt(0.10 + rng() * 0.84);
-              br = 0.72 + 0.42 * rf;
+              rf = Math.sqrt(0.06 + rng() * 0.88);
+              br = 0.34 + 0.30 * rf;
               mixT = rf * 0.78;
-            } else if (k < 34) {
-              eta = (k - 20) / 13.0;
-              rf = 0.95 + rng() * 0.05;
-              br = 1.48 + rng() * 0.28;
+            } else if (k < 186) {
+              eta = (k - 130) / 55.0;
+              rf = 0.945 + rng() * 0.055;
+              br = 0.95 + rng() * 0.22;
               mixT = 1.0;
             } else {
-              const vIdx = (k - 34) % 4;
-              eta = 0.16 + vIdx * 0.24 + (rng() - 0.5) * 0.025;
-              rf = 0.25 + ((k - 34) < 4 ? 0.35 : 0.65) + rng() * 0.08;
-              br = 1.22;
-              mixT = 0.85;
+              const vIdx = (k - 186) % 5;
+              eta = 0.12 + vIdx * 0.19 + (rng() - 0.5) * 0.018;
+              rf = 0.16 + ((k - 186) / 34.0) * 0.78;
+              br = 0.72;
+              mixT = 0.84;
             }
             const th = 0.40 + eta * 1.48;
             const wR = (0.86 + 0.32 * Math.sin(eta * Math.PI) + 0.16 * Math.sin(eta * Math.PI * 2.0)) * s;
-            const xAbs = 0.03 * s + rf * wR * Math.sin(th);
+            const xAbs = 0.025 * s + rf * wR * Math.sin(th);
             const lz = 0.16 * s + rf * wR * Math.cos(th);
             const ly = 0.035 * s * Math.sin(Math.PI * rf);
             pushFly(sgn * xAbs, ly, lz, sgn, o0, o1, wingStyle, mixT, br, flapSp, flapPh, flapAmp);
           }
 
-          for (let k = 0; k < 27; k++) {
+          // Hindwing (140 pts: 86 dense fill, 40 scalloped rim, 14 veins)
+          for (let k = 0; k < 140; k++) {
             let eta, rf, br, mixT;
-            if (k < 15) {
+            if (k < 86) {
               eta = rng();
-              rf = Math.sqrt(0.10 + rng() * 0.84);
-              br = 0.68 + 0.38 * rf;
+              rf = Math.sqrt(0.06 + rng() * 0.88);
+              br = 0.32 + 0.28 * rf;
               mixT = rf * 0.72;
-            } else {
-              eta = (k - 15) / 11.0;
+            } else if (k < 126) {
+              eta = (k - 86) / 39.0;
               rf = 0.94 + rng() * 0.06;
-              br = 1.38 + rng() * 0.25;
+              br = 0.88 + rng() * 0.20;
               mixT = 0.96;
+            } else {
+              const vIdx = (k - 126) % 4;
+              eta = 0.18 + vIdx * 0.22 + (rng() - 0.5) * 0.02;
+              rf = 0.20 + ((k - 126) / 14.0) * 0.72;
+              br = 0.68;
+              mixT = 0.80;
             }
             const th = 1.74 + eta * 1.16;
             const wR = (0.64 + 0.20 * Math.sin(eta * Math.PI) + 0.055 * Math.cos(eta * Math.PI * 3.0)) * s;
-            const xAbs = 0.03 * s + rf * wR * Math.sin(th);
+            const xAbs = 0.025 * s + rf * wR * Math.sin(th);
             const lz = -0.02 * s + rf * wR * Math.cos(th);
             const ly = 0.02 * s * Math.sin(Math.PI * rf);
             pushFly(sgn * xAbs, ly, lz, sgn, o0, o1, wingStyle, mixT, br, flapSp, flapPh, flapAmp);
@@ -2627,8 +2651,8 @@
         }
 
         // Unfurl wings cleanly as all butterflies splash outward simultaneously from the single point
-        float sizeMul = mix(0.025, 1.0, sstep(0.0, 0.24, rawSplash));
-        float brMul = mix(0.045, 1.0, sstep(0.0, 0.28, rawSplash));
+        float sizeMul = mix(0.022, 1.0, sstep(0.0, 0.24, rawSplash));
+        float brMul = mix(0.010, 1.0, sstep(0.0, 0.30, rawSplash));
         loc *= sizeMul;
 
         // Subtle lift bobbing synced to wing downstroke
@@ -2656,13 +2680,13 @@
         vec3 col = mix(aCol, goldShiftCol, uPaletteShift * 0.72);
 
         float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.50, 1.45);
-        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 8.5 * uDofStrength * (uPixelHeight / 1920.0);
-        float ptSize = clamp(2.3 + coc * 2.0, 2.1, 18.0);
+        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 8.0 * uDofStrength * (uPixelHeight / 1920.0);
+        float ptSize = clamp(1.85 + coc * 1.85, 1.65, 16.0);
         gl_PointSize = ptSize;
 
-        float energyScale = (2.3 * 2.3) / (ptSize * ptSize);
-        vColor = col * aMeta.x * brMul * shimmer * uFlyFade * distAtten * mix(1.0, energyScale, sstep(2.4, 7.0, ptSize)) * 0.92;
-        vSoftness = sstep(2.4, 7.5, ptSize);
+        float energyScale = (1.85 * 1.85) / (ptSize * ptSize);
+        vColor = col * aMeta.x * brMul * shimmer * uFlyFade * distAtten * mix(1.0, energyScale, sstep(2.2, 6.5, ptSize)) * 0.62;
+        vSoftness = sstep(2.2, 7.0, ptSize);
       }
     `;
 
