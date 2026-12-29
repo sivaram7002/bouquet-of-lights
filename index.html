@@ -21,7 +21,9 @@
 
     html, body {
       width: 100%;
+      width: 100dvw;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
       background: #000000;
       color: #ffe8c8;
@@ -51,124 +53,11 @@
       z-index: 2;
       pointer-events: none;
     }
-
-    #hud {
-      position: fixed;
-      top: 44px;
-      right: 18px;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 11px;
-      border-radius: 999px;
-      background: rgba(12, 4, 8, 0.70);
-      border: 1px solid rgba(255, 199, 119, 0.24);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      font-family: 'Consolas', 'Cascadia Code', monospace;
-      font-size: 11.5px;
-      color: rgba(255, 232, 200, 0.88);
-      opacity: 0.80;
-      transition: opacity 0.25s ease;
-    }
-
-    #hud:hover {
-      opacity: 1;
-    }
-
-    #hud button {
-      appearance: none;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 11.5px;
-      transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
-    }
-
-    #hud .palette-divider {
-      width: 1px;
-      height: 16px;
-      background: rgba(255, 232, 200, 0.20);
-      margin: 0 2px;
-    }
-
-    #hud .swatch {
-      width: 16px;
-      height: 16px;
-      padding: 0;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.35);
-      box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
-      flex-shrink: 0;
-    }
-
-    #hud .swatch:hover {
-      transform: scale(1.12);
-      border-color: rgba(255, 232, 200, 0.85);
-    }
-
-    #hud .swatch.active {
-      border-color: #ffffff;
-      box-shadow: 0 0 10px rgba(255, 232, 200, 0.9);
-      transform: scale(1.16);
-    }
-
-    #hud .auto-mix-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      border: 1px solid rgba(255, 199, 119, 0.34);
-      background: rgba(255, 255, 255, 0.06);
-      color: #ffe8c8;
-      padding: 4px 10px;
-      border-radius: 999px;
-      letter-spacing: 0.02em;
-    }
-
-    #hud .auto-mix-btn:hover {
-      background: rgba(255, 199, 119, 0.18);
-      border-color: rgba(255, 199, 119, 0.68);
-      transform: translateY(-1px);
-    }
-
-    #hud .auto-mix-btn.active {
-      background: linear-gradient(135deg, rgba(255, 77, 136, 0.34), rgba(255, 199, 119, 0.28));
-      border-color: #ffffff;
-      box-shadow: 0 0 12px rgba(255, 199, 119, 0.48), 0 0 20px rgba(255, 77, 136, 0.28);
-      color: #ffffff;
-    }
-
-    #hud .auto-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: conic-gradient(#ff4d88, #4da6ff, #b566ff, #2ee69d, #ff6a33, #ff4d88);
-      border: 1px solid rgba(255, 255, 255, 0.55);
-      flex-shrink: 0;
-    }
-
-    #hud .auto-mix-btn.active .auto-dot {
-      animation: spinHue 3.2s linear infinite;
-      box-shadow: 0 0 8px rgba(255, 232, 200, 0.75);
-    }
-
-    @keyframes spinHue {
-      from { transform: rotate(0deg); }
-      to   { transform: rotate(360deg); }
-    }
   </style>
 </head>
 <body>
   <canvas id="glCanvas"></canvas>
   <canvas id="codeCanvas"></canvas>
-
-  <div id="hud">
-    <div id="paletteSwatches" style="display:flex;align-items:center;gap:6px;" title="Choose Colour Template"></div>
-    <span class="palette-divider"></span>
-    <button id="btnAutoMix" class="auto-mix-btn" type="button" title="Toggle Automatic Dynamic Colour Mix" aria-pressed="false">
-      <span class="auto-dot"></span>Auto Mix
-    </button>
-  </div>
 
   <script>
     // =========================================================================
@@ -3341,6 +3230,24 @@
     let dragging = false;
     let lastX = 0, lastY = 0;
 
+    function requestExclusiveFullscreen() {
+      const root = document.documentElement;
+      const fn = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+      if (!fn || document.fullscreenElement) return;
+      try {
+        const res = fn.call(root, { navigationUI: "hide" });
+        if (res && typeof res.catch === "function") res.catch(() => {});
+      } catch (_) {}
+    }
+
+    requestExclusiveFullscreen();
+    window.addEventListener("pointerdown", () => requestExclusiveFullscreen(), { passive: true });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "f" || e.key === "F" || e.key === "Enter" || e.key === " ") {
+        requestExclusiveFullscreen();
+      }
+    });
+
     glCanvas.addEventListener("pointerdown", (e) => {
       dragging = true;
       lastX = e.clientX;
@@ -3361,18 +3268,12 @@
       orbitAz = 0.0;
       orbitEl = 0.0;
       orbitZoom = 1.0;
+      requestExclusiveFullscreen();
     });
 
     let simTime = 0.0;
     let lastFrameMs = performance.now();
-    let activeTemplateIdx = 0;
-    let autoMix = false;
-    let autoStartMs = 0.0;
-    let autoStartTemplate = 0;
     let lastAutoUploadMs = 0.0;
-
-    const swatchesEl = document.getElementById("paletteSwatches");
-    const btnAutoMix = document.getElementById("btnAutoMix");
 
     function uploadPaletteColors(pal) {
       for (let i = 0; i < geo.bouquetCount; i++) {
@@ -3403,41 +3304,20 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
     }
 
-    function syncHudSelection() {
-      Array.from(swatchesEl.children).forEach((el, idx) => {
-        el.classList.toggle("active", !autoMix && idx === activeTemplateIdx);
-      });
-      btnAutoMix.classList.toggle("active", autoMix);
-      btnAutoMix.setAttribute("aria-pressed", autoMix ? "true" : "false");
-    }
-
-    function applyColorTemplate(tplIndex) {
-      autoMix = false;
-      activeTemplateIdx = tplIndex;
-      const src = TEMPLATE_PALS[tplIndex];
-      for (let k = 0; k < src.length; k++) {
-        PALETTE[k][0] = src[k][0];
-        PALETTE[k][1] = src[k][1];
-        PALETTE[k][2] = src[k][2];
-      }
-      uploadPaletteColors(PALETTE);
-      syncHudSelection();
-    }
-
     function updateAutoMix(now) {
-      if (!autoMix || now - lastAutoUploadMs < 32) return;
+      if (simTime < 4.4 || now - lastAutoUploadMs < 32) return;
       lastAutoUploadMs = now;
 
-      const SEGMENT_SEC = 3.6;
-      const HOLD_FRAC = 0.14;
-      const elapsed = Math.max(0.0, (now - autoStartMs) * 0.001);
+      const SEGMENT_SEC = 4.0;
+      const HOLD_FRAC = 0.16;
+      const elapsed = Math.max(0.0, simTime - 4.4);
       const segPos = elapsed / SEGMENT_SEC;
       const segIdx = Math.floor(segPos);
       const localT = segPos - segIdx;
       const blend = localT <= HOLD_FRAC ? 0.0 : smootherstep(HOLD_FRAC, 1.0, localT);
 
       const n = TEMPLATE_PALS.length;
-      const idxA = (autoStartTemplate + segIdx) % n;
+      const idxA = segIdx % n;
       const idxB = (idxA + 1) % n;
       const palA = TEMPLATE_PALS[idxA];
       const palB = TEMPLATE_PALS[idxB];
@@ -3447,30 +3327,8 @@
         PALETTE[k][1] = palA[k][1] + (palB[k][1] - palA[k][1]) * blend;
         PALETTE[k][2] = palA[k][2] + (palB[k][2] - palA[k][2]) * blend;
       }
-      activeTemplateIdx = blend < 0.5 ? idxA : idxB;
       uploadPaletteColors(PALETTE);
     }
-
-    COLOR_TEMPLATES.forEach((tpl, idx) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "swatch" + (idx === 0 ? " active" : "");
-      btn.title = `Palette: ${tpl.name}`;
-      btn.setAttribute("aria-label", `Colour template: ${tpl.name}`);
-      btn.style.background = `linear-gradient(135deg, ${tpl.colors[0]} 0%, ${tpl.colors[3]} 55%, ${tpl.colors[2]} 100%)`;
-      btn.addEventListener("click", () => applyColorTemplate(idx));
-      swatchesEl.appendChild(btn);
-    });
-
-    btnAutoMix.addEventListener("click", () => {
-      autoMix = !autoMix;
-      if (autoMix) {
-        autoStartTemplate = activeTemplateIdx;
-        autoStartMs = performance.now();
-        lastAutoUploadMs = 0.0;
-      }
-      syncHudSelection();
-    });
 
     function runBlurPass(srcTex, dstFbo, dirX, dirY, threshold) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
