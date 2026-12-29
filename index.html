@@ -2025,6 +2025,11 @@
       uniform vec4 uCodeBoxNdc;
       uniform vec3 uShiftGold;
       uniform vec3 uShiftOrange;
+      uniform vec3 uCursorLead;
+      uniform vec3 uCursorTrail;
+      uniform vec3 uCursorLeadNext;
+      uniform vec3 uCursorTrailNext;
+      uniform float uCursorWeight;
 
       out vec3 vColor;
       out float vSoftness;
@@ -2347,6 +2352,11 @@
       uniform float uPixelHeight;
       uniform vec3 uShiftGold;
       uniform vec3 uShiftOrange;
+      uniform vec3 uCursorLead;
+      uniform vec3 uCursorTrail;
+      uniform vec3 uCursorLeadNext;
+      uniform vec3 uCursorTrailNext;
+      uniform float uCursorWeight;
 
       out vec3 vColor;
       out float vSoftness;
@@ -2443,6 +2453,11 @@
       uniform float uPixelHeight;
       uniform vec3 uShiftGold;
       uniform vec3 uShiftOrange;
+      uniform vec3 uCursorLead;
+      uniform vec3 uCursorTrail;
+      uniform vec3 uCursorLeadNext;
+      uniform vec3 uCursorTrailNext;
+      uniform float uCursorWeight;
 
       out vec3 vColor;
       out float vSoftness;
@@ -2581,6 +2596,11 @@
       uniform float uPixelHeight;
       uniform vec3 uShiftGold;
       uniform vec3 uShiftOrange;
+      uniform vec3 uCursorLead;
+      uniform vec3 uCursorTrail;
+      uniform vec3 uCursorLeadNext;
+      uniform vec3 uCursorTrailNext;
+      uniform float uCursorWeight;
 
       out vec3 vColor;
       out float vSoftness;
@@ -2597,7 +2617,7 @@
         return vec3(rad * cos(th), py, rad * sin(th));
       }
 
-      vec3 evalButterflyCenter(vec4 o0, vec4 o1, float t, out float rawSplash) {
+      vec3 evalButterflyCenter(vec4 o0, vec4 o1, float t, float isNext, out float rawSplash) {
         vec3 originPt = vec3(0.0, 0.52, 0.0);
         vec3 pLoop = butterflyPath(o0, o1, t);
         float splashT0 = 9.45;
@@ -2610,9 +2630,28 @@
         float splashEased = 1.0 - invS * invS * invS * invS;
         float splashArc = sin(3.14159265 * rawSplash);
         vec3 radialDir = normalize(vec3(pLoop.x, (pLoop.y - originPt.y) * 0.88 + 0.22, pLoop.z) + vec3(0.0001, 0.0001, 0.0));
-        return mix(originPt, pLoop, splashEased)
-             + radialDir * (0.72 * splashArc)
-             + vec3(0.0, 0.30 * splashArc, 0.0);
+        vec3 worldOrbit = mix(originPt, pLoop, splashEased)
+                        + radialDir * (0.72 * splashArc)
+                        + vec3(0.0, 0.30 * splashArc, 0.0);
+
+        float followMix = uCursorWeight * sstep(0.38, 0.96, rawSplash);
+        if (followMix <= 0.001) {
+          return worldOrbit;
+        }
+
+        // Staggered spring-anchor + swirling local halo around the cursor
+        float lagBias = fract(o0.z * 0.6180339 + o1.y * 0.37);
+        vec3 cLead = isNext > 0.5 ? uCursorLeadNext : uCursorLead;
+        vec3 cTrail = isNext > 0.5 ? uCursorTrailNext : uCursorTrail;
+        vec3 anchor = mix(cLead, cTrail, lagBias);
+
+        float swarmAng = o0.z * 2.0 + o0.y * 2.25 * t + 0.45 * sin(o1.w * t + o0.z);
+        float swarmRad = 0.22 + 0.58 * fract(o0.z * 1.73 + o1.x * 3.1);
+        float swarmY = 0.22 * sin(o1.w * 1.35 * t + o0.z * 2.1) + 0.16 * (fract(o0.z * 2.91) - 0.5);
+        float swarmZ = 0.24 * cos(o1.y * 1.20 * t + o0.z) * 0.6;
+        vec3 cursorTarget = anchor + vec3(swarmRad * cos(swarmAng), swarmY, swarmRad * sin(swarmAng) + swarmZ);
+
+        return mix(worldOrbit, cursorTarget, followMix);
       }
 
       void main() {
@@ -2626,8 +2665,8 @@
 
         float rawSplash = 0.0;
         float dummySplash = 0.0;
-        vec3 pNow = evalButterflyCenter(aOrbit0, aOrbit1, uTime, rawSplash);
-        vec3 pNext = evalButterflyCenter(aOrbit0, aOrbit1, uTime + 0.045, dummySplash);
+        vec3 pNow = evalButterflyCenter(aOrbit0, aOrbit1, uTime, 0.0, rawSplash);
+        vec3 pNext = evalButterflyCenter(aOrbit0, aOrbit1, uTime + 0.045, 1.0, dummySplash);
         vec3 deltaFwd = pNext - pNow;
         if (dot(deltaFwd, deltaFwd) < 1e-8) {
           vec3 pLoop0 = butterflyPath(aOrbit0, aOrbit1, 9.45);
@@ -2940,6 +2979,16 @@
     let dragging = false;
     let lastX = 0, lastY = 0;
 
+    let cursorNdcX = 0.0;
+    let cursorNdcY = 0.0;
+    let cursorHasMoved = false;
+    let cursorTargetWeight = 0.0;
+    let cursorWeight = 0.0;
+    const cursorLead = [0.0, 0.52, 0.0];
+    const cursorTrail = [0.0, 0.52, 0.0];
+    const cursorVelLead = [0.0, 0.0, 0.0];
+    const cursorVelTrail = [0.0, 0.0, 0.0];
+
     glCanvas.addEventListener("pointerdown", (e) => {
       dragging = true;
       lastX = e.clientX;
@@ -2947,11 +2996,24 @@
     });
     window.addEventListener("pointerup", () => (dragging = false));
     window.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      orbitAz -= (e.clientX - lastX) * 0.006;
-      orbitEl = Math.max(-0.55, Math.min(0.95, orbitEl + (e.clientY - lastY) * 0.006));
-      lastX = e.clientX;
-      lastY = e.clientY;
+      if (dragging) {
+        orbitAz -= (e.clientX - lastX) * 0.006;
+        orbitEl = Math.max(-0.55, Math.min(0.95, orbitEl + (e.clientY - lastY) * 0.006));
+        lastX = e.clientX;
+        lastY = e.clientY;
+        return;
+      }
+      if (e.target && e.target.closest && e.target.closest("#hud")) return;
+      cursorNdcX = Math.max(-1.0, Math.min(1.0, (e.clientX / Math.max(1, viewW)) * 2.0 - 1.0));
+      cursorNdcY = Math.max(-1.0, Math.min(1.0, 1.0 - (e.clientY / Math.max(1, viewH)) * 2.0));
+      cursorHasMoved = true;
+      cursorTargetWeight = 1.0;
+    });
+    document.addEventListener("mouseleave", () => {
+      cursorTargetWeight = 0.0;
+    });
+    window.addEventListener("blur", () => {
+      cursorTargetWeight = 0.0;
     });
     glCanvas.addEventListener("wheel", (e) => {
       orbitZoom = Math.max(0.45, Math.min(1.65, orbitZoom * (1.0 + e.deltaY * 0.0008)));
@@ -3116,6 +3178,39 @@
       const fovTan = Math.tan(((cam.fov * Math.PI) / 180.0) * 0.5);
       const aspect = viewW / Math.max(1, viewH);
 
+      const curTargetWorld = [
+        camPos[0] + camFwd[0] * cam.focusDist + camRight[0] * (cursorNdcX * aspect * cam.focusDist * fovTan) + camUp[0] * (cursorNdcY * cam.focusDist * fovTan),
+        camPos[1] + camFwd[1] * cam.focusDist + camRight[1] * (cursorNdcX * aspect * cam.focusDist * fovTan) + camUp[1] * (cursorNdcY * cam.focusDist * fovTan),
+        camPos[2] + camFwd[2] * cam.focusDist + camRight[2] * (cursorNdcX * aspect * cam.focusDist * fovTan) + camUp[2] * (cursorNdcY * cam.focusDist * fovTan),
+      ];
+      if (!cursorHasMoved) {
+        cursorLead[0] = curTargetWorld[0]; cursorLead[1] = curTargetWorld[1]; cursorLead[2] = curTargetWorld[2];
+        cursorTrail[0] = curTargetWorld[0]; cursorTrail[1] = curTargetWorld[1]; cursorTrail[2] = curTargetWorld[2];
+      }
+      const wRate = cursorTargetWeight > cursorWeight ? 2.6 : 1.15;
+      cursorWeight += (cursorTargetWeight - cursorWeight) * (1.0 - Math.exp(-wRate * dt));
+      const kLead = 1.0 - Math.exp(-5.4 * dt);
+      const kTrail = 1.0 - Math.exp(-2.1 * dt);
+      const invDt = dt > 1e-4 ? 1.0 / dt : 0.0;
+      for (let c = 0; c < 3; c++) {
+        const prevL = cursorLead[c];
+        const prevT = cursorTrail[c];
+        cursorLead[c] += (curTargetWorld[c] - prevL) * kLead;
+        cursorTrail[c] += (curTargetWorld[c] - prevT) * kTrail;
+        cursorVelLead[c] = (cursorLead[c] - prevL) * invDt;
+        cursorVelTrail[c] = (cursorTrail[c] - prevT) * invDt;
+      }
+      const cursorLeadNext = [
+        cursorLead[0] + cursorVelLead[0] * 0.045,
+        cursorLead[1] + cursorVelLead[1] * 0.045,
+        cursorLead[2] + cursorVelLead[2] * 0.045,
+      ];
+      const cursorTrailNext = [
+        cursorTrail[0] + cursorVelTrail[0] * 0.045,
+        cursorTrail[1] + cursorVelTrail[1] * 0.045,
+        cursorTrail[2] + cursorVelTrail[2] * 0.045,
+      ];
+
       const bloom = smootherstep(9.6, 13.2, t);
       let paletteShift = 0.0;
       if (t >= 17.8 && t <= 20.8) {
@@ -3200,6 +3295,11 @@
         gl.uniform1f(gl.getUniformLocation(progFly, "uPixelHeight"), glCanvas.height);
         gl.uniform3fv(gl.getUniformLocation(progFly, "uShiftGold"), PALETTE[10]);
         gl.uniform3fv(gl.getUniformLocation(progFly, "uShiftOrange"), PALETTE[11]);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uCursorLead"), cursorLead);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uCursorTrail"), cursorTrail);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uCursorLeadNext"), cursorLeadNext);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uCursorTrailNext"), cursorTrailNext);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uCursorWeight"), cursorWeight);
         gl.bindVertexArray(vaoFly);
         gl.drawArrays(gl.POINTS, 0, geo.flyCount);
       }
