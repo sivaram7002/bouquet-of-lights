@@ -59,6 +59,7 @@
   <canvas id="glCanvas"></canvas>
   <canvas id="codeCanvas"></canvas>
   <audio id="bgAudio" src="./bouquet_audio.mp3" preload="auto" autoplay loop playsinline></audio>
+  <video id="camVideo" playsinline muted autoplay aria-hidden="true" style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;top:-9999px;"></video>
 
   <script>
     // =========================================================================
@@ -3270,6 +3271,202 @@
       } catch (_) {}
     }
 
+    const camVideo = document.getElementById("camVideo");
+    const handState = {
+      active: false,
+      lastSeenMs: 0,
+      targetAz: 0.0,
+      targetEl: 0.0,
+      targetZoom: 1.0,
+      targetBloom: 1.0,
+      az: 0.0,
+      el: 0.0,
+      zoom: 1.0,
+      bloomMix: 0.0,
+      bloomVal: 1.0,
+      lastTwistAngle: null,
+      lastPalmX: null,
+      lastMotionMs: 0,
+      peaceHoldFrames: 0,
+      lastPeaceTriggerMs: -9999,
+      lastDnaTriggerMs: -9999,
+    };
+    let handLandmarker = null;
+    let handInitStarted = false;
+    let handCameraActive = false;
+    let handCameraBlocked = false;
+    let lastVideoTime = -1;
+    let lastDetectMs = 0;
+    let wishManualTimer = -1.0;
+    let dnaManualTimer = -1.0;
+
+    async function ensureCameraAndModel() {
+      if (handCameraBlocked) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        handCameraBlocked = true;
+        return;
+      }
+      if (!handCameraActive && camVideo) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false,
+          });
+          camVideo.srcObject = stream;
+          await camVideo.play().catch(() => {});
+          handCameraActive = true;
+        } catch (err) {
+          const name = err && err.name ? err.name : "";
+          if (name === "NotFoundError" || name === "DevicesNotFoundError" || name === "NotAllowedError" || name === "SecurityError") {
+            handCameraBlocked = true;
+          }
+          return;
+        }
+      }
+      if (handInitStarted || handLandmarker) return;
+      handInitStarted = true;
+      try {
+        const visionPkg = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/+esm");
+        const { FilesetResolver, HandLandmarker } = visionPkg;
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
+        );
+        const modelAssetPath =
+          "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task";
+        try {
+          handLandmarker = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath, delegate: "GPU" },
+            runningMode: "VIDEO",
+            numHands: 1,
+          });
+        } catch (_) {
+          handLandmarker = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath, delegate: "CPU" },
+            runningMode: "VIDEO",
+            numHands: 1,
+          });
+        }
+      } catch (_) {
+        handInitStarted = false;
+      }
+    }
+
+    function fingerRatios(lm, tipIdx, pipIdx, wrist, palmSize) {
+      const tipDist = Math.hypot(lm[tipIdx].x - wrist.x, lm[tipIdx].y - wrist.y) / palmSize;
+      const pipDist = Math.hypot(lm[pipIdx].x - wrist.x, lm[pipIdx].y - wrist.y) / palmSize;
+      return {
+        tipDist,
+        up: tipDist > 1.48 && tipDist > pipDist * 1.12,
+        curled: tipDist < 1.34,
+      };
+    }
+
+    function processHandLandmarks(lm, nowMs) {
+      const wrist = lm[0];
+      const idxMcp = lm[5], midMcp = lm[9], rngMcp = lm[13], pnkMcp = lm[17];
+      const palmSize = Math.max(0.06, Math.hypot(midMcp.x - wrist.x, midMcp.y - wrist.y));
+
+      const palmX = 1.0 - (wrist.x + idxMcp.x + midMcp.x + rngMcp.x + pnkMcp.x) * 0.2;
+      const palmY = (wrist.y + idxMcp.y + midMcp.y + rngMcp.y + pnkMcp.y) * 0.2;
+
+      handState.active = true;
+      handState.lastSeenMs = nowMs;
+
+      // 1) Hand move -> 3D Orbit & Tilt
+      handState.targetAz = (palmX - 0.5) * 4.4;
+      handState.targetEl = Math.max(-0.48, Math.min(0.95, (0.5 - palmY) * 1.8));
+
+      // 2) Open palm vs closed fist -> Bloom / close roses dynamically
+      const fIdx = fingerRatios(lm, 8, 6, wrist, palmSize);
+      const fMid = fingerRatios(lm, 12, 10, wrist, palmSize);
+      const fRng = fingerRatios(lm, 16, 14, wrist, palmSize);
+      const fPnk = fingerRatios(lm, 20, 18, wrist, palmSize);
+      const avgExt = (fIdx.tipDist + fMid.tipDist + fRng.tipDist + fPnk.tipDist) * 0.25;
+      const openness = Math.max(0.0, Math.min(1.0, (avgExt - 1.08) / 0.78));
+      handState.targetBloom = openness;
+
+      // 3) Thumb-index pinch -> Zoom in/out (gated away from tight closed fist)
+      if (!fMid.curled || !fRng.curled) {
+        const pinchNorm = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
+        const zoomU = Math.max(0.0, Math.min(1.0, (pinchNorm - 0.22) / 0.83));
+        handState.targetZoom = 0.52 + zoomU * 0.96;
+      }
+
+      // 4) Peace sign (index + middle up, ring + pinky curled) -> Trigger New Year Wishes fireworks
+      const isPeace = fIdx.up && fMid.up && fRng.curled && fPnk.curled;
+      if (isPeace) {
+        handState.peaceHoldFrames++;
+        if (handState.peaceHoldFrames >= 5 && nowMs - handState.lastPeaceTriggerMs > 6000 && simTime >= 5.0) {
+          wishManualTimer = 0.0;
+          handState.lastPeaceTriggerMs = nowMs;
+          handState.peaceHoldFrames = 0;
+        }
+      } else {
+        handState.peaceHoldFrames = 0;
+      }
+
+      // 5) Raised open palm twist / swipe -> Trigger Golden DNA swirl wave
+      if (openness > 0.62) {
+        const twistAng = Math.atan2(pnkMcp.y - idxMcp.y, pnkMcp.x - idxMcp.x);
+        if (handState.lastTwistAngle !== null && handState.lastPalmX !== null) {
+          const dtM = (nowMs - handState.lastMotionMs) * 0.001;
+          if (dtM > 0.03 && dtM < 0.45) {
+            const dAng = Math.atan2(
+              Math.sin(twistAng - handState.lastTwistAngle),
+              Math.cos(twistAng - handState.lastTwistAngle)
+            );
+            const angVel = Math.abs(dAng) / dtM;
+            const swipeVel = Math.abs(palmX - handState.lastPalmX) / dtM;
+            if ((angVel > 1.85 || swipeVel > 0.72) && nowMs - handState.lastDnaTriggerMs > 3600 && simTime >= 5.0) {
+              dnaManualTimer = 0.0;
+              handState.lastDnaTriggerMs = nowMs;
+            }
+          }
+        }
+        handState.lastTwistAngle = twistAng;
+        handState.lastPalmX = palmX;
+        handState.lastMotionMs = nowMs;
+      } else {
+        handState.lastTwistAngle = null;
+        handState.lastPalmX = null;
+      }
+    }
+
+    function updateHandTracking(nowMs, dt) {
+      if (handLandmarker && handCameraActive && camVideo && camVideo.readyState >= 2) {
+        if (camVideo.currentTime !== lastVideoTime) {
+          lastVideoTime = camVideo.currentTime;
+          lastDetectMs = Math.max(lastDetectMs + 1, Math.round(nowMs));
+          try {
+            const res = handLandmarker.detectForVideo(camVideo, lastDetectMs);
+            if (res && res.landmarks && res.landmarks.length > 0) {
+              processHandLandmarks(res.landmarks[0], nowMs);
+            } else if (nowMs - handState.lastSeenMs > 450) {
+              handState.active = false;
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (!handState.active && nowMs - handState.lastSeenMs > 600) {
+        const decayK = 1.0 - Math.exp(-1.1 * dt);
+        handState.targetAz += (0.0 - handState.targetAz) * decayK;
+        handState.targetEl += (0.0 - handState.targetEl) * decayK;
+        handState.targetZoom += (1.0 - handState.targetZoom) * decayK;
+        handState.bloomMix += (0.0 - handState.bloomMix) * (1.0 - Math.exp(-1.4 * dt));
+      } else if (handState.active) {
+        handState.bloomMix += (1.0 - handState.bloomMix) * (1.0 - Math.exp(-5.0 * dt));
+      }
+
+      const smoothK = 1.0 - Math.exp(-6.5 * dt);
+      handState.az += (handState.targetAz - handState.az) * smoothK;
+      handState.el += (handState.targetEl - handState.el) * smoothK;
+      handState.zoom += (handState.targetZoom - handState.zoom) * smoothK;
+      handState.bloomVal += (handState.targetBloom - handState.bloomVal) * (1.0 - Math.exp(-7.5 * dt));
+    }
+
+    ensureCameraAndModel();
+
     requestExclusiveFullscreen();
     tryStartAudioFromBeginning();
     if (bgAudio) {
@@ -3278,13 +3475,16 @@
     window.addEventListener("pointerdown", () => {
       requestExclusiveFullscreen();
       tryStartAudioFromBeginning();
+      ensureCameraAndModel();
     }, { passive: true });
     window.addEventListener("touchstart", () => {
       requestExclusiveFullscreen();
       tryStartAudioFromBeginning();
+      ensureCameraAndModel();
     }, { passive: true });
     window.addEventListener("keydown", (e) => {
       tryStartAudioFromBeginning();
+      ensureCameraAndModel();
       if (e.key === "f" || e.key === "F" || e.key === "Enter" || e.key === " ") {
         requestExclusiveFullscreen();
       }
@@ -3393,6 +3593,7 @@
       simTime += dt;
 
       updateAutoMix(now);
+      updateHandTracking(now, dt);
 
       const t = simTime;
 
@@ -3400,11 +3601,11 @@
       const charProgress = smootherstep(0.15, 3.65, t) * TOTAL_CODE_CHARS;
       drawCodeEditor(codeCtx, viewW, viewH, charProgress, t);
 
-      // 2) Camera & Transition Color-Shift Curves
+      // 2) Camera & Transition Color-Shift Curves + Smooth Hand Gesture Overrides
       const cam = evaluateCamera(t);
-      const az = cam.az + orbitAz;
-      const el = Math.max(-0.35, Math.min(1.48, cam.el + orbitEl));
-      const dist = cam.dist * orbitZoom;
+      const az = cam.az + orbitAz + handState.az;
+      const el = Math.max(-0.35, Math.min(1.48, cam.el + orbitEl + handState.el));
+      const dist = cam.dist * orbitZoom * handState.zoom;
       const camPos = [
         dist * Math.cos(el) * Math.sin(az),
         cam.targetY + dist * Math.sin(el),
@@ -3417,12 +3618,27 @@
       const fovTan = Math.tan(((cam.fov * Math.PI) / 180.0) * 0.5);
       const aspect = viewW / Math.max(1, viewH);
 
-      const bloom = smootherstep(9.6, 13.2, t);
-      let paletteShift = 0.0;
+      const scriptBloom = smootherstep(9.6, 13.2, t);
+      const bloom = t >= 9.45
+        ? lerp(scriptBloom, handState.bloomVal, handState.bloomMix)
+        : scriptBloom;
+
+      let scriptPaletteShift = 0.0;
       if (t >= 17.8 && t <= 20.8) {
         const s = Math.sin(Math.PI * ((t - 17.8) / 3.0));
-        paletteShift = s * s;
+        scriptPaletteShift = s * s;
       }
+      let manualPaletteShift = 0.0;
+      if (dnaManualTimer >= 0.0) {
+        dnaManualTimer += dt;
+        if (dnaManualTimer >= 3.2) {
+          dnaManualTimer = -1.0;
+        } else {
+          const ms = Math.sin(Math.PI * (dnaManualTimer / 3.2));
+          manualPaletteShift = ms * ms;
+        }
+      }
+      const paletteShift = Math.max(scriptPaletteShift, manualPaletteShift);
 
       // Transition color phase (4.4 -> 9.6s) & maroon background reveal (pure black before 4.4s!)
       const bgReveal = smoothstep(4.45, 7.60, t);
@@ -3547,25 +3763,41 @@
         gl.drawArrays(gl.POINTS, 0, geo.dnaCount);
       }
 
-      // "New Year Wishes" text fades in after bouquet finale (21.0s) -> turns into 3D fireworks (repeats every 15.5s)
-      if (t >= 21.0) {
-        const cycleT = (t - 21.0) % 15.5;
-        if (cycleT < 10.2) {
-          gl.useProgram(progWish);
-          gl.uniform1f(gl.getUniformLocation(progWish, "uCycleT"), cycleT);
-          gl.uniform1f(gl.getUniformLocation(progWish, "uGlobalVis"), smoothstep(21.0, 21.25, t));
-          gl.uniform3fv(gl.getUniformLocation(progWish, "uCamPos"), camPos);
-          gl.uniform3fv(gl.getUniformLocation(progWish, "uCamRight"), camRight);
-          gl.uniform3fv(gl.getUniformLocation(progWish, "uCamUp"), camUp);
-          gl.uniform3fv(gl.getUniformLocation(progWish, "uCamFwd"), camFwd);
-          gl.uniform1f(gl.getUniformLocation(progWish, "uFovTan"), fovTan);
-          gl.uniform1f(gl.getUniformLocation(progWish, "uAspect"), aspect);
-          gl.uniform1f(gl.getUniformLocation(progWish, "uFocusDist"), cam.focusDist);
-          gl.uniform1f(gl.getUniformLocation(progWish, "uDofStrength"), cam.dofStrength);
-          gl.uniform1f(gl.getUniformLocation(progWish, "uPixelHeight"), glCanvas.height);
-          gl.bindVertexArray(vaoWish);
-          gl.drawArrays(gl.POINTS, 0, geo.wishCount);
+      // "New Year Wishes" text fades in & bursts into 3D fireworks (auto every 15.5s from 21.0s, or anytime on Peace Sign)
+      let wishCycleT = -1.0;
+      let wishGlobalVis = 0.0;
+      if (wishManualTimer >= 0.0) {
+        wishManualTimer += dt;
+        if (wishManualTimer >= 8.0) {
+          wishManualTimer = -1.0;
+        } else {
+          wishCycleT = wishManualTimer < 1.15
+            ? wishManualTimer * (3.35 / 1.15)
+            : 3.35 + (wishManualTimer - 1.15);
+          wishGlobalVis = smoothstep(0.0, 0.25, wishManualTimer);
         }
+      } else if (t >= 21.0) {
+        const ct = (t - 21.0) % 15.5;
+        if (ct < 10.2) {
+          wishCycleT = ct;
+          wishGlobalVis = smoothstep(21.0, 21.25, t);
+        }
+      }
+      if (wishCycleT >= 0.0 && wishCycleT < 10.2 && wishGlobalVis > 0.002) {
+        gl.useProgram(progWish);
+        gl.uniform1f(gl.getUniformLocation(progWish, "uCycleT"), wishCycleT);
+        gl.uniform1f(gl.getUniformLocation(progWish, "uGlobalVis"), wishGlobalVis);
+        gl.uniform3fv(gl.getUniformLocation(progWish, "uCamPos"), camPos);
+        gl.uniform3fv(gl.getUniformLocation(progWish, "uCamRight"), camRight);
+        gl.uniform3fv(gl.getUniformLocation(progWish, "uCamUp"), camUp);
+        gl.uniform3fv(gl.getUniformLocation(progWish, "uCamFwd"), camFwd);
+        gl.uniform1f(gl.getUniformLocation(progWish, "uFovTan"), fovTan);
+        gl.uniform1f(gl.getUniformLocation(progWish, "uAspect"), aspect);
+        gl.uniform1f(gl.getUniformLocation(progWish, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progWish, "uDofStrength"), cam.dofStrength);
+        gl.uniform1f(gl.getUniformLocation(progWish, "uPixelHeight"), glCanvas.height);
+        gl.bindVertexArray(vaoWish);
+        gl.drawArrays(gl.POINTS, 0, geo.wishCount);
       }
 
       // 4) Multi-Scale Separable Gaussian Bloom
