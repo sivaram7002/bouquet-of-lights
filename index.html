@@ -329,6 +329,41 @@
           bb = c0[2] * 0.7 + c7[2] * 0.3;
         }
         rr = br; rg = bg; rb = bb;
+      } else if (role === 9) {
+        // Butterflies (sub 0=body/antennae, 1=rose wings, 2=cream wings, 3=iridescent gold wings)
+        if (sub === 0) {
+          br = c2[0] * 0.55 + c4[0] * 0.45;
+          bg = c2[1] * 0.55 + c4[1] * 0.45;
+          bb = c2[2] * 0.55 + c4[2] * 0.45;
+        } else if (sub === 1) {
+          const eR = c2[0] * 0.65 + c4[0] * 0.35;
+          const eG = c2[1] * 0.65 + c4[1] * 0.35;
+          const eB = c2[2] * 0.65 + c4[2] * 0.35;
+          br = c0[0] + (eR - c0[0]) * mixT;
+          bg = c0[1] + (eG - c0[1]) * mixT;
+          bb = c0[2] + (eB - c0[2]) * mixT;
+        } else if (sub === 2) {
+          const bR = c1[0] * 0.72 + c5[0] * 0.28;
+          const bG = c1[1] * 0.72 + c5[1] * 0.28;
+          const bB = c1[2] * 0.72 + c5[2] * 0.28;
+          const eR = c0[0] * 0.55 + c2[0] * 0.45;
+          const eG = c0[1] * 0.55 + c2[1] * 0.45;
+          const eB = c0[2] * 0.55 + c2[2] * 0.45;
+          br = bR + (eR - bR) * mixT;
+          bg = bG + (eG - bG) * mixT;
+          bb = bB + (eB - bB) * mixT;
+        } else {
+          const bR = c6[0] * 0.80 + c2[0] * 0.20;
+          const bG = c6[1] * 0.80 + c2[1] * 0.20;
+          const bB = c6[2] * 0.80 + c2[2] * 0.20;
+          const eR = c4[0] * 0.62 + c0[0] * 0.38;
+          const eG = c4[1] * 0.62 + c0[1] * 0.38;
+          const eB = c4[2] * 0.62 + c0[2] * 0.38;
+          br = bR + (eR - bR) * mixT;
+          bg = bG + (eG - bG) * mixT;
+          bb = bB + (eB - bB) * mixT;
+        }
+        rr = br; rg = bg; rb = bb;
       }
 
       outBc[idx3] = br; outBc[idx3 + 1] = bg; outBc[idx3 + 2] = bb;
@@ -1776,11 +1811,127 @@
         }
       }
 
+      // 10. Swarm of Luminous Butterflies Looping the Bouquet (26 x 166 = 4,316 pts)
+      const N_BUTTERFLIES = 26;
+      const PTS_PER_FLY = 166;
+      const PTS_FLY = N_BUTTERFLIES * PTS_PER_FLY;
+      const flyLocal = new Float32Array(PTS_FLY * 4);   // lx, ly, lz, side (-1, 0, +1)
+      const flyOrbit0 = new Float32Array(PTS_FLY * 4);  // baseRadius, orbitSpeed, phase0, yCenter
+      const flyOrbit1 = new Float32Array(PTS_FLY * 4);  // radAmp, radFreq, yAmp, yFreq
+      const flyMeta = new Float32Array(PTS_FLY * 4);    // br, flapSpeed, flapPhase, flapAmp
+      const flyCol = new Float32Array(PTS_FLY * 3);
+      const flySub = new Uint8Array(PTS_FLY);
+      const flyMix = new Float32Array(PTS_FLY);
+      let flyPtr = 0;
+
+      function pushFly(lx, ly, lz, side, o0, o1, subCol, mixT, br, flapSp, flapPh, flapAmp) {
+        const i4 = flyPtr * 4;
+        const i3 = flyPtr * 3;
+        flyLocal[i4] = lx; flyLocal[i4 + 1] = ly; flyLocal[i4 + 2] = lz; flyLocal[i4 + 3] = side;
+        flyOrbit0[i4] = o0[0]; flyOrbit0[i4 + 1] = o0[1]; flyOrbit0[i4 + 2] = o0[2]; flyOrbit0[i4 + 3] = o0[3];
+        flyOrbit1[i4] = o1[0]; flyOrbit1[i4 + 1] = o1[1]; flyOrbit1[i4 + 2] = o1[2]; flyOrbit1[i4 + 3] = o1[3];
+        flyMeta[i4] = br; flyMeta[i4 + 1] = flapSp; flyMeta[i4 + 2] = flapPh; flyMeta[i4 + 3] = flapAmp;
+        flySub[flyPtr] = subCol; flyMix[flyPtr] = mixT;
+        evaluateRoleRgb(9, subCol, mixT, PALETTE, flyCol, null, i3);
+        flyPtr++;
+      }
+
+      for (let b = 0; b < N_BUTTERFLIES; b++) {
+        const isHaloSwarm = b >= 14;
+        const dir = b % 2 === 0 ? 1.0 : -1.0;
+        const baseRadius = isHaloSwarm ? (1.15 + rng() * 0.72) : (1.56 + rng() * 0.68);
+        const radAmp = isHaloSwarm ? (0.18 + rng() * 0.14) : (0.12 + rng() * 0.14);
+        const orbitSpeed = dir * (0.44 + rng() * 0.36);
+        const phase0 = (b / N_BUTTERFLIES) * Math.PI * 2 + rng() * 0.45;
+        const yCenter = isHaloSwarm ? (0.78 + rng() * 0.62) : (-0.35 + rng() * 1.15);
+        const radFreq = 0.72 + rng() * 0.68;
+        const yAmp = isHaloSwarm ? (0.22 + rng() * 0.26) : (0.28 + rng() * 0.38);
+        const yFreq = 0.85 + rng() * 0.75;
+        const o0 = [baseRadius, orbitSpeed, phase0, yCenter];
+        const o1 = [radAmp, radFreq, yAmp, yFreq];
+
+        const s = 0.105 + rng() * 0.062;
+        const flapSp = 8.4 + rng() * 3.8;
+        const flapPh = rng() * Math.PI * 2;
+        const flapAmp = 0.68 + rng() * 0.22;
+        const wingStyle = (b % 3) + 1;
+
+        for (let k = 0; k < 14; k++) {
+          const tb = k / 13.0;
+          const lz = (-0.52 + tb * 0.90) * s;
+          const thickness = k >= 12 ? 0.036 : (0.022 + 0.020 * Math.sin(tb * Math.PI));
+          const lx = randn(rng) * thickness * s;
+          const ly = randn(rng) * thickness * 0.7 * s;
+          pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.0, k >= 12 ? 1.65 : 1.15, flapSp, flapPh, flapAmp);
+        }
+
+        for (const sgn of [-1.0, 1.0]) {
+          for (let k = 0; k < 7; k++) {
+            const ta = (k + 1) / 7.0;
+            const lx = sgn * (0.035 + 0.19 * Math.pow(ta, 1.28)) * s;
+            const ly = (0.05 + 0.17 * Math.sin(ta * 2.15)) * s;
+            const lz = (0.36 + 0.34 * ta) * s;
+            pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.4, k === 6 ? 1.65 : 0.95, flapSp, flapPh, flapAmp);
+          }
+        }
+
+        for (const sgn of [-1.0, 1.0]) {
+          for (let k = 0; k < 42; k++) {
+            let eta, rf, br, mixT;
+            if (k < 20) {
+              eta = rng();
+              rf = Math.sqrt(0.10 + rng() * 0.84);
+              br = 0.72 + 0.42 * rf;
+              mixT = rf * 0.78;
+            } else if (k < 34) {
+              eta = (k - 20) / 13.0;
+              rf = 0.95 + rng() * 0.05;
+              br = 1.48 + rng() * 0.28;
+              mixT = 1.0;
+            } else {
+              const vIdx = (k - 34) % 4;
+              eta = 0.16 + vIdx * 0.24 + (rng() - 0.5) * 0.025;
+              rf = 0.25 + ((k - 34) < 4 ? 0.35 : 0.65) + rng() * 0.08;
+              br = 1.22;
+              mixT = 0.85;
+            }
+            const th = 0.40 + eta * 1.48;
+            const wR = (0.86 + 0.32 * Math.sin(eta * Math.PI) + 0.16 * Math.sin(eta * Math.PI * 2.0)) * s;
+            const xAbs = 0.03 * s + rf * wR * Math.sin(th);
+            const lz = 0.16 * s + rf * wR * Math.cos(th);
+            const ly = 0.035 * s * Math.sin(Math.PI * rf);
+            pushFly(sgn * xAbs, ly, lz, sgn, o0, o1, wingStyle, mixT, br, flapSp, flapPh, flapAmp);
+          }
+
+          for (let k = 0; k < 27; k++) {
+            let eta, rf, br, mixT;
+            if (k < 15) {
+              eta = rng();
+              rf = Math.sqrt(0.10 + rng() * 0.84);
+              br = 0.68 + 0.38 * rf;
+              mixT = rf * 0.72;
+            } else {
+              eta = (k - 15) / 11.0;
+              rf = 0.94 + rng() * 0.06;
+              br = 1.38 + rng() * 0.25;
+              mixT = 0.96;
+            }
+            const th = 1.74 + eta * 1.16;
+            const wR = (0.64 + 0.20 * Math.sin(eta * Math.PI) + 0.055 * Math.cos(eta * Math.PI * 3.0)) * s;
+            const xAbs = 0.03 * s + rf * wR * Math.sin(th);
+            const lz = -0.02 * s + rf * wR * Math.cos(th);
+            const ly = 0.02 * s * Math.sin(Math.PI * rf);
+            pushFly(sgn * xAbs, ly, lz, sgn, o0, o1, wingStyle, mixT, br, flapSp, flapPh, flapAmp);
+          }
+        }
+      }
+
       return {
         bouquetCount: TOTAL_BOUQUET,
         snowCount: PTS_SNOW,
         dnaCount: PTS_DNA,
         fallCount: PTS_FALL,
+        flyCount: PTS_FLY,
         aParam, aExtra, aAnchorPos, aAnchorRot0, aAnchorRot1, aAnchorRot2,
         aNormal, aBaseCol, aRimCol, aMeta,
         bRole, bSub, bMix,
@@ -1789,6 +1940,7 @@
         snowPos0, snowCol, snowMeta, snowInfo, sSub,
         dnaParam, dnaMeta,
         fallLocal, fallCenter, fallCol, fallMeta, fRole, fSub,
+        flyLocal, flyOrbit0, flyOrbit1, flyMeta, flyCol, flySub, flyMix,
       };
     }
 
@@ -2382,6 +2534,108 @@
       }
     `;
 
+    const BUTTERFLY_VS = `#version 300 es
+      precision highp float;
+
+      layout(location = 0) in vec4 aLocal;  // lx, ly, lz, side
+      layout(location = 1) in vec4 aOrbit0; // baseRadius, orbitSpeed, phase0, yCenter
+      layout(location = 2) in vec4 aOrbit1; // radAmp, radFreq, yAmp, yFreq
+      layout(location = 3) in vec4 aMeta;   // br, flapSpeed, flapPhase, flapAmp
+      layout(location = 4) in vec3 aCol;
+
+      uniform float uTime;
+      uniform float uFlyFade;
+      uniform float uPaletteShift;
+      uniform vec3 uCamPos;
+      uniform vec3 uCamRight;
+      uniform vec3 uCamUp;
+      uniform vec3 uCamFwd;
+      uniform float uFovTan;
+      uniform float uAspect;
+      uniform float uFocusDist;
+      uniform float uDofStrength;
+      uniform float uPixelHeight;
+      uniform vec3 uShiftGold;
+      uniform vec3 uShiftOrange;
+
+      out vec3 vColor;
+      out float vSoftness;
+
+      float sstep(float e0, float e1, float x) {
+        float t = clamp((x - e0) / max(e1 - e0, 1e-6), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+      }
+
+      vec3 butterflyPath(vec4 o0, vec4 o1, float t) {
+        float th = o0.z + o0.y * t + 0.34 * sin(o1.w * 0.72 * t + o0.z * 1.3);
+        float rad = o0.x * (1.0 + o1.x * sin(o1.y * t + o0.z * 0.7));
+        float py = o0.w + o1.z * sin(o1.w * t + o0.z * 1.7) + 0.14 * sin(2.0 * o0.y * t + o0.z);
+        return vec3(rad * cos(th), py, rad * sin(th));
+      }
+
+      void main() {
+        if (uFlyFade <= 0.002) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        vec3 pNow = butterflyPath(aOrbit0, aOrbit1, uTime);
+        vec3 pNext = butterflyPath(aOrbit0, aOrbit1, uTime + 0.045);
+        vec3 fwd = normalize(pNext - pNow);
+        vec3 upRef = abs(fwd.y) > 0.92 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+        vec3 rightVec = normalize(cross(upRef, fwd));
+        vec3 upVec = normalize(cross(fwd, rightVec));
+
+        float flap = aMeta.w * sin(uTime * aMeta.y + aMeta.z) + 0.18;
+        float side = aLocal.w;
+        float wingFlex = flap - 0.14 * clamp(abs(aLocal.x) * 6.0, 0.0, 1.0) * cos(uTime * aMeta.y + aMeta.z);
+        vec3 loc = aLocal.xyz;
+        if (abs(side) > 0.5) {
+          float cw = cos(wingFlex);
+          float sw = sin(wingFlex);
+          float xAbs = abs(loc.x);
+          loc.x = side * (xAbs * cw - loc.y * sw);
+          loc.y = xAbs * sw + loc.y * cw;
+        }
+
+        // Subtle lift bobbing synced to wing downstroke
+        vec3 worldPos = pNow + upVec * (-0.016 * sin(flap)) + rightVec * loc.x + upVec * loc.y + fwd * loc.z;
+
+        vec3 rel = worldPos - uCamPos;
+        float cx = dot(rel, uCamRight);
+        float cy = dot(rel, uCamUp);
+        float cz = dot(rel, uCamFwd);
+        if (cz <= 0.35) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        float sxNdc = cx / (cz * uAspect * uFovTan);
+        float syNdc = cy / (cz * uFovTan);
+        gl_Position = vec4(sxNdc, syNdc, clamp((cz - 0.35) / 25.0, 0.0, 1.0) * 2.0 - 1.0, 1.0);
+
+        float shimmer = 0.84 + 0.28 * sin(uTime * 3.8 + aOrbit0.z + aLocal.z * 18.0);
+        float hMix = 0.5 + 0.5 * sin(uTime * 2.4 + aOrbit0.z * 2.0);
+        vec3 goldShiftCol = mix(uShiftGold, uShiftOrange, hMix);
+        vec3 col = mix(aCol, goldShiftCol, uPaletteShift * 0.72);
+
+        float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.50, 1.45);
+        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 8.5 * uDofStrength * (uPixelHeight / 1920.0);
+        float ptSize = clamp(2.3 + coc * 2.0, 2.1, 18.0);
+        gl_PointSize = ptSize;
+
+        float energyScale = (2.3 * 2.3) / (ptSize * ptSize);
+        vColor = col * aMeta.x * shimmer * uFlyFade * distAtten * mix(1.0, energyScale, sstep(2.4, 7.0, ptSize)) * 0.92;
+        vSoftness = sstep(2.4, 7.5, ptSize);
+      }
+    `;
+
     const COMPOSITE_FS = `#version 300 es
       precision mediump float;
       in vec2 vUv;
@@ -2407,8 +2661,8 @@
         float mixF = clamp(0.95 * radial + 0.35 * vert, 0.0, 1.0);
 
         // Background color-shift during transition (pure black -> violet/indigo -> rose/amber -> dark maroon)
-        vec3 transGlowA = vec3(0.030, 0.012, 0.065); // deep cosmic indigo
-        vec3 transGlowB = vec3(0.085, 0.018, 0.025); // molten amber-crimson
+        vec3 transGlowA = vec3(0.030, 0.012, 0.065);
+        vec3 transGlowB = vec3(0.085, 0.018, 0.025);
         float waveEnv = sin(3.14159265 * clamp(uTransColorPhase, 0.0, 1.0));
         vec3 transBg = mix(transGlowA, transGlowB, smoothstep(0.25, 0.85, uTransColorPhase));
 
@@ -2448,6 +2702,7 @@
 
     const progBouquet = createProgram(gl, BOUQUET_VS, PARTICLE_FS);
     const progSnow = createProgram(gl, SNOW_VS, PARTICLE_FS);
+    const progFly = createProgram(gl, BUTTERFLY_VS, PARTICLE_FS);
     const progDna = createProgram(gl, DNA_VS, PARTICLE_FS);
     const progFall = createProgram(gl, FALL_VS, PARTICLE_FS);
     const progBlur = createProgram(gl, QUAD_VS, BLUR_FS);
@@ -2496,6 +2751,14 @@
     bindAttrib(1, geo.fallCenter, 3);
     const bufFallCol = bindAttrib(2, geo.fallCol, 3, gl.DYNAMIC_DRAW);
     bindAttrib(3, geo.fallMeta, 4);
+
+    const vaoFly = gl.createVertexArray();
+    gl.bindVertexArray(vaoFly);
+    bindAttrib(0, geo.flyLocal, 4);
+    bindAttrib(1, geo.flyOrbit0, 4);
+    bindAttrib(2, geo.flyOrbit1, 4);
+    bindAttrib(3, geo.flyMeta, 4);
+    const bufFlyCol = bindAttrib(4, geo.flyCol, 3, gl.DYNAMIC_DRAW);
 
     const vaoQuad = gl.createVertexArray();
     gl.bindVertexArray(vaoQuad);
@@ -2676,6 +2939,12 @@
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, bufFallCol);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.fallCol);
+
+      for (let i = 0; i < geo.flyCount; i++) {
+        evaluateRoleRgb(9, geo.flySub[i], geo.flyMix[i], pal, geo.flyCol, null, i * 3);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufFlyCol);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.flyCol);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
     }
 
@@ -2857,6 +3126,28 @@
         gl.uniform1f(gl.getUniformLocation(progSnow, "uPixelHeight"), glCanvas.height);
         gl.bindVertexArray(vaoSnow);
         gl.drawArrays(gl.POINTS, 0, geo.snowCount);
+      }
+
+      // Swarm of glowing 3D butterflies looping around the bouquet
+      const flyFade = smoothstep(5.20, 8.20, t);
+      if (flyFade > 0.002) {
+        gl.useProgram(progFly);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uTime"), t);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uFlyFade"), flyFade);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uPaletteShift"), paletteShift);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uCamPos"), camPos);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uCamRight"), camRight);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uCamUp"), camUp);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uCamFwd"), camFwd);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uFovTan"), fovTan);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uAspect"), aspect);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uDofStrength"), cam.dofStrength);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uPixelHeight"), glCanvas.height);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uShiftGold"), PALETTE[10]);
+        gl.uniform3fv(gl.getUniformLocation(progFly, "uShiftOrange"), PALETTE[11]);
+        gl.bindVertexArray(vaoFly);
+        gl.drawArrays(gl.POINTS, 0, geo.flyCount);
       }
 
       // Falling glowing 5-petal flowers & curled petals during transition (4.35 - 11.2s)
