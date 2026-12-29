@@ -17,7 +17,7 @@ A procedural 3D glowing-particle flower bouquet generated purely from mathematic
   - Automatic smooth cross-fading across 5 color templates (**Rose & Cream**, **Sapphire Frost**, **Royal Lavender**, **Emerald Enchanted**, **Sunset Crimson**).
   - Golden DNA double-helix swirl waves and **`"New Year Wishes"`** typography that fades in below the ribbon and bursts into left/right full-screen fireworks.
   - Looping background audio (`bouquet_audio.mp3`) and exclusive full-screen presentation with zero HUD overlays.
-- **Invisible Webcam Hand-Gesture Controls:** Runs in-browser via `@mediapipe/tasks-vision` using an offscreen hidden `<video>` element (`#camVideo` — zero camera window shown on screen), with silent graceful fallback when no webcam is present or permission is declined.
+- **Invisible Webcam Hand-Gesture Controls:** Click the **`Enable Hand Gestures`** button in the top-right corner to turn invisible tracking on/off cleanly (`@mediapipe/tasks-vision` + hidden offscreen `#camVideo` — zero camera window shown on screen), with silent graceful fallback when no webcam is present or permission is declined.
 
 ---
 

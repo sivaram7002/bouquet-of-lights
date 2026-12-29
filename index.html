@@ -54,6 +54,72 @@
       z-index: 2;
       pointer-events: none;
     }
+
+    #gestureBtn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 232, 200, 0.28);
+      background: rgba(14, 4, 11, 0.56);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #ffe8c8;
+      font: 500 13px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    #gestureBtn:hover {
+      background: rgba(38, 8, 22, 0.78);
+      border-color: rgba(255, 199, 119, 0.62);
+    }
+
+    #gestureBtn:active {
+      transform: scale(0.97);
+    }
+
+    #gestureBtn:disabled {
+      cursor: wait;
+      opacity: 0.85;
+    }
+
+    #gestureBtn[data-state="active"] {
+      border-color: rgba(110, 247, 178, 0.55);
+      background: rgba(10, 32, 22, 0.64);
+    }
+
+    #gestureBtn[data-state="error"] {
+      border-color: rgba(255, 118, 140, 0.55);
+    }
+
+    #gestureBtn .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 232, 200, 0.55);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    #gestureBtn[data-state="loading"] .dot {
+      background: #ffc777;
+      box-shadow: 0 0 8px #ffc777;
+    }
+
+    #gestureBtn[data-state="active"] .dot {
+      background: #6ef7b2;
+      box-shadow: 0 0 8px #6ef7b2;
+    }
+
+    #gestureBtn[data-state="error"] .dot {
+      background: #ff6b8a;
+    }
   </style>
 </head>
 <body>
@@ -61,6 +127,7 @@
   <canvas id="codeCanvas"></canvas>
   <audio id="bgAudio" src="./bouquet_audio.mp3" preload="auto" autoplay loop playsinline></audio>
   <video id="camVideo" playsinline muted autoplay aria-hidden="true" style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;top:-9999px;"></video>
+  <button id="gestureBtn" type="button" data-state="off" aria-pressed="false"><span class="dot"></span><span class="label">Enable Hand Gestures</span></button>
 
   <script>
     // =========================================================================
@@ -3370,11 +3437,11 @@
     let dnaManualTimer = -1.0;
 
     async function ensureCameraAndModel() {
-      if (handCameraBlocked) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         handCameraBlocked = true;
-        return;
+        return { ok: false, reason: "unavailable" };
       }
+      handCameraBlocked = false;
       if (!handCameraActive && camVideo) {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
@@ -3386,13 +3453,19 @@
           handCameraActive = true;
         } catch (err) {
           const name = err && err.name ? err.name : "";
-          if (name === "NotFoundError" || name === "DevicesNotFoundError" || name === "NotAllowedError" || name === "SecurityError") {
+          if (name === "NotAllowedError" || name === "SecurityError") {
             handCameraBlocked = true;
+            return { ok: false, reason: "denied" };
           }
-          return;
+          return { ok: false, reason: "unavailable" };
         }
       }
-      if (handInitStarted || handLandmarker) return;
+      if (handLandmarker) {
+        return { ok: true };
+      }
+      if (handInitStarted) {
+        return { ok: false, reason: "loading" };
+      }
       handInitStarted = true;
       try {
         const visionPkg = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/+esm");
@@ -3415,9 +3488,45 @@
             numHands: 2,
           });
         }
+        return { ok: Boolean(handLandmarker) };
       } catch (_) {
         handInitStarted = false;
+        return { ok: false, reason: "model" };
       }
+    }
+
+    function stopCameraStream() {
+      if (camVideo && camVideo.srcObject && typeof camVideo.srcObject.getTracks === "function") {
+        camVideo.srcObject.getTracks().forEach((t) => {
+          try { t.stop(); } catch (_) {}
+        });
+        camVideo.srcObject = null;
+      }
+      handCameraActive = false;
+      lastVideoTime = -1;
+    }
+
+    function resetHandOffsets() {
+      handState.active = false;
+      handState.twoHandBlastActive = false;
+      handState.isClosedFist = false;
+      handState.targetSplash = 0.0;
+      handState.targetBloom = 1.0;
+      handState.targetZoom = 1.0;
+      handState.openAz = 0.0;
+      handState.grabAz = 0.0;
+      handState.dialAz = 0.0;
+      handState.pinchTurnAz = 0.0;
+      handState.targetAz = 0.0;
+      handState.targetEl = 0.0;
+      handState.lastClosedPalmX = null;
+      handState.lastKnobAng = null;
+      handState.pinchSmoothScale = null;
+      handState.lastPinchScale = null;
+      handState.dialAnchorX = null;
+      handState.dialAnchorY = null;
+      handState.lastDialVx = null;
+      handState.lastDialVy = null;
     }
 
     function fingerRatios(lm, tipIdx, pipIdx, wrist, palmSize) {
@@ -3700,7 +3809,60 @@
       }
     }
 
-    ensureCameraAndModel();
+    const gestureBtn = document.getElementById("gestureBtn");
+    const gestureBtnLabel = gestureBtn ? gestureBtn.querySelector(".label") : null;
+    let gestureToggleBusy = false;
+    let gestureErrorTimer = null;
+
+    function setGestureBtnState(state, text) {
+      if (!gestureBtn) return;
+      gestureBtn.dataset.state = state;
+      gestureBtn.setAttribute("aria-pressed", state === "active" ? "true" : "false");
+      gestureBtn.disabled = state === "loading";
+      if (gestureBtnLabel) gestureBtnLabel.textContent = text;
+    }
+
+    async function handleGestureToggle() {
+      if (gestureToggleBusy) return;
+      if (gestureErrorTimer) {
+        clearTimeout(gestureErrorTimer);
+        gestureErrorTimer = null;
+      }
+      if (handCameraActive && handLandmarker) {
+        stopCameraStream();
+        resetHandOffsets();
+        setGestureBtnState("off", "Enable Hand Gestures");
+        return;
+      }
+      gestureToggleBusy = true;
+      setGestureBtnState("loading", "Starting Hand Gestures...");
+      const res = await ensureCameraAndModel();
+      gestureToggleBusy = false;
+      if (res && res.ok) {
+        setGestureBtnState("active", "Hand Gestures: On");
+      } else {
+        stopCameraStream();
+        const errMsg =
+          res && res.reason === "denied" ? "Camera Blocked — Retry" :
+          res && res.reason === "model" ? "Gesture Model Unavailable" :
+          "Camera Unavailable";
+        setGestureBtnState("error", errMsg);
+        gestureErrorTimer = setTimeout(() => {
+          gestureErrorTimer = null;
+          if (!handCameraActive) setGestureBtnState("off", "Enable Hand Gestures");
+        }, 3200);
+      }
+    }
+
+    if (gestureBtn) {
+      gestureBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+      gestureBtn.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+      gestureBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        tryStartAudioFromBeginning();
+        handleGestureToggle();
+      });
+    }
 
     requestExclusiveFullscreen();
     tryStartAudioFromBeginning();
@@ -3710,16 +3872,13 @@
     window.addEventListener("pointerdown", () => {
       requestExclusiveFullscreen();
       tryStartAudioFromBeginning();
-      ensureCameraAndModel();
     }, { passive: true });
     window.addEventListener("touchstart", () => {
       requestExclusiveFullscreen();
       tryStartAudioFromBeginning();
-      ensureCameraAndModel();
     }, { passive: true });
     window.addEventListener("keydown", (e) => {
       tryStartAudioFromBeginning();
-      ensureCameraAndModel();
       if (e.key === "f" || e.key === "F" || e.key === "Enter" || e.key === " ") {
         requestExclusiveFullscreen();
       } else if (e.key === "+" || e.key === "=" || e.key === "ArrowUp") {
