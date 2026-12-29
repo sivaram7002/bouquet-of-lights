@@ -1954,8 +1954,11 @@
         }
       }
 
-      // 11. "New Year Wishes" Particle Text & 9-Cluster 3D Fireworks (14,000 pts)
-      const PTS_WISH = 14000;
+      // 11. "New Year Wishes" Particle Text & Full-Width Left/Right Fireworks Salvo (28,000 pts)
+      const PTS_TEXT_WISH = 14000;
+      const N_SIDE_SHELLS = 10;
+      const PTS_PER_SIDE = 1400;
+      const PTS_WISH = PTS_TEXT_WISH + N_SIDE_SHELLS * PTS_PER_SIDE; // 28,000
       const wCanvasW = 1280;
       const wCanvasH = 260;
       const wOff = document.createElement("canvas");
@@ -2015,17 +2018,41 @@
       ];
       const fireLinearPairs = fireHexPairs.map(([a, b]) => [hexToLinear(a), hexToLinear(b)]);
 
-      const wishPos = new Float32Array(PTS_WISH * 4);     // tx, ty, clusterCx, clusterCy
+      const wishPos = new Float32Array(PTS_WISH * 4);     // text: tx,ty,cx,cy | side: seed0,seed1,ndcX,ndcY
       const wishBurst = new Float32Array(PTS_WISH * 4);   // vx, vy, vz, fireDelay
       const wishTextCol = new Float32Array(PTS_WISH * 3); // base warm text linear RGB
       const wishFireCol = new Float32Array(PTS_WISH * 3); // vivid firework shell linear RGB
-      const wishMeta = new Float32Array(PTS_WISH * 4);    // br, twPhase, sparkType, sizeBias
+      const wishMeta = new Float32Array(PTS_WISH * 4);    // br, twPhase, sparkType (<9 text, >=10 side), sizeBias
 
       const txtGold = hexToLinear("#ffc777");
       const txtCream = hexToLinear("#fff2dc");
       const txtRose = hexToLinear("#ff6ea1");
 
-      for (let i = 0; i < PTS_WISH; i++) {
+      function sampleFireworkVel(shellScale, outBiasX) {
+        const phi = rng() * Math.PI * 2;
+        const cosTh = rng() * 2.0 - 1.0;
+        const sinTh = Math.sqrt(Math.max(0.0, 1.0 - cosTh * cosTh));
+        const rRoll = rng();
+        let spd, sparkType;
+        if (rRoll < 0.64) {
+          spd = 1.05 + (rng() - 0.5) * 0.24; // outer shell starburst rays
+          sparkType = 0.0;
+        } else if (rRoll < 0.84) {
+          spd = 0.58 + (rng() - 0.5) * 0.14; // inner bright contrasting ring
+          sparkType = 1.0;
+        } else {
+          spd = 0.24 + rng() * 0.80;          // crackling glitter willow trails
+          sparkType = 2.0;
+        }
+        return [
+          sinTh * Math.cos(phi) * spd * shellScale + outBiasX,
+          (sinTh * Math.sin(phi) + 0.20) * spd * shellScale,
+          cosTh * spd * shellScale * 0.85,
+          sparkType,
+        ];
+      }
+
+      for (let i = 0; i < PTS_TEXT_WISH; i++) {
         const i4 = i * 4;
         const i3 = i * 3;
         const wp = wPixels[Math.floor(rng() * wPixels.length)];
@@ -2038,30 +2065,14 @@
         wishPos[i4 + 2] = clusterCx[cl];
         wishPos[i4 + 3] = clusterCy[cl];
 
-        // 3D spherical chrysanthemum & double-ring burst velocities per cluster
-        const phi = rng() * Math.PI * 2;
-        const cosTh = rng() * 2.0 - 1.0;
-        const sinTh = Math.sqrt(Math.max(0.0, 1.0 - cosTh * cosTh));
-        const rRoll = rng();
-        let spd, sparkType;
-        if (rRoll < 0.64) {
-          spd = 1.05 + (rng() - 0.5) * 0.24; // outer shell starburst rays
-          sparkType = 0.0;
-        } else if (rRoll < 0.84) {
-          spd = 0.58 + (rng() - 0.5) * 0.14; // inner bright ring
-          sparkType = 1.0;
-        } else {
-          spd = 0.22 + rng() * 0.78;          // crackling glitter willow trails
-          sparkType = 2.0;
-        }
-        const shellScale = 1.10 + (cl % 3) * 0.24;
-        wishBurst[i4] = sinTh * Math.cos(phi) * spd * shellScale;
-        wishBurst[i4 + 1] = (sinTh * Math.sin(phi) + 0.24) * spd * shellScale;
-        wishBurst[i4 + 2] = cosTh * spd * shellScale * 0.85;
-        // Cascading left-to-right + slight organic stagger across the words
+        const shellScale = 1.52 + (cl % 3) * 0.28;
+        const outBiasX = ((cl - 4.0) / 4.0) * 1.05;
+        const [vx, vy, vz, sparkType] = sampleFireworkVel(shellScale, outBiasX);
+        wishBurst[i4] = vx;
+        wishBurst[i4 + 1] = vy;
+        wishBurst[i4 + 2] = vz;
         wishBurst[i4 + 3] = (cl / (N_CLUSTERS - 1)) * 0.52 + rng() * 0.06;
 
-        // Warm radiant champagne/gold-rose gradient for readable text
         const tMix = 0.5 + 0.5 * Math.sin(tx * 3.8 + ty * 9.0);
         const rAccent = rng() < 0.18 ? 0.32 : 0.0;
         wishTextCol[i3] = lerp(txtCream[0], txtGold[0], tMix) * (1.0 - rAccent) + txtRose[0] * rAccent;
@@ -2078,6 +2089,56 @@
         wishMeta[i4 + 1] = rng() * Math.PI * 2;
         wishMeta[i4 + 2] = sparkType;
         wishMeta[i4 + 3] = 0.85 + rng() * 0.45;
+      }
+
+      // Flanking Full-Screen Left & Right Side Fireworks Salvos (10 x 1,400 = 14,000 pts)
+      const sideShellSpecs = [
+        // Left side salvos (top -> bottom)
+        { nx: -0.78, ny:  0.54, scale: 1.88, delay: 0.12, colIdx: 0 },
+        { nx: -0.66, ny:  0.08, scale: 1.74, delay: 0.34, colIdx: 2 },
+        { nx: -0.74, ny: -0.44, scale: 1.70, delay: 0.54, colIdx: 1 },
+        { nx: -0.46, ny:  0.66, scale: 1.62, delay: 0.24, colIdx: 3 },
+        { nx: -0.50, ny: -0.22, scale: 1.64, delay: 0.44, colIdx: 4 },
+        // Right side salvos (top -> bottom)
+        { nx:  0.78, ny:  0.52, scale: 1.88, delay: 0.16, colIdx: 1 },
+        { nx:  0.66, ny:  0.08, scale: 1.74, delay: 0.38, colIdx: 3 },
+        { nx:  0.74, ny: -0.44, scale: 1.70, delay: 0.58, colIdx: 2 },
+        { nx:  0.46, ny:  0.66, scale: 1.62, delay: 0.28, colIdx: 5 },
+        { nx:  0.50, ny: -0.20, scale: 1.64, delay: 0.48, colIdx: 8 },
+      ];
+
+      let wPtr = PTS_TEXT_WISH;
+      for (let s = 0; s < N_SIDE_SHELLS; s++) {
+        const spec = sideShellSpecs[s];
+        const [sColA, sColB] = fireLinearPairs[spec.colIdx];
+        for (let k = 0; k < PTS_PER_SIDE; k++) {
+          const i4 = wPtr * 4;
+          const i3 = wPtr * 3;
+          const isTrail = k < 140 ? 1.0 : 0.0;
+          wishPos[i4] = rng();
+          wishPos[i4 + 1] = isTrail;
+          wishPos[i4 + 2] = spec.nx;
+          wishPos[i4 + 3] = spec.ny;
+
+          const [vx, vy, vz, sparkType] = sampleFireworkVel(spec.scale, 0.0);
+          wishBurst[i4] = vx;
+          wishBurst[i4 + 1] = vy;
+          wishBurst[i4 + 2] = vz;
+          wishBurst[i4 + 3] = spec.delay + rng() * 0.05;
+
+          const fMix = sparkType === 1.0 ? 0.85 : rng() * 0.65;
+          const fcR = lerp(sColA[0], sColB[0], fMix);
+          const fcG = lerp(sColA[1], sColB[1], fMix);
+          const fcB = lerp(sColA[2], sColB[2], fMix);
+          wishTextCol[i3] = fcR; wishTextCol[i3 + 1] = fcG; wishTextCol[i3 + 2] = fcB;
+          wishFireCol[i3] = fcR; wishFireCol[i3 + 1] = fcG; wishFireCol[i3 + 2] = fcB;
+
+          wishMeta[i4] = (0.76 + rng() * 0.44) * (sparkType === 2.0 ? 1.18 : 1.0);
+          wishMeta[i4 + 1] = rng() * Math.PI * 2;
+          wishMeta[i4 + 2] = 10.0 + sparkType;
+          wishMeta[i4 + 3] = 0.88 + rng() * 0.45;
+          wPtr++;
+        }
       }
 
       return {
@@ -2897,52 +2958,93 @@
           return;
         }
 
-        // Keep typography aspect-locked in upper sky clear of top-right #hud
-        float textNdcY = uAspect < 0.75 ? 0.62 : 0.67;
-        float textScale = min(uAspect * 0.72, 1.02) * uFocusDist * uFovTan * 0.86;
-        vec3 textAnchor = uCamPos + uCamFwd * uFocusDist + uCamUp * (textNdcY * uFocusDist * uFovTan);
-        vec3 pText = textAnchor + uCamRight * (aWishPos.x * textScale) + uCamUp * (aWishPos.y * textScale);
-
-        float fadeIn = sstep(0.0, 1.85, uCycleT);
         float fireStart = 3.85 + aWishBurst.w;
         float tau = uCycleT - fireStart;
+        bool isSideShell = aWishMeta.z > 9.5;
+        float sparkKind = isSideShell ? (aWishMeta.z - 10.0) : aWishMeta.z;
 
-        vec3 worldPos = pText;
+        // Place typography cleanly below the bouquet's white ribbon tails, aspect-locked
+        float textNdcY = uAspect < 0.75 ? -0.66 : -0.74;
+        float textScale = min(uAspect * 0.72, 1.02) * uFocusDist * uFovTan * 0.86;
+        vec3 textAnchor = uCamPos + uCamFwd * uFocusDist + uCamUp * (textNdcY * uFocusDist * uFovTan);
+
+        vec3 worldPos = vec3(0.0);
         vec3 finalCol = aWishTextCol;
-        float visAlpha = fadeIn * uGlobalVis;
+        float visAlpha = 0.0;
         float ptBase = 2.05 * aWishMeta.w;
 
-        if (tau <= 0.0) {
-          // Gentle shimmering glow on readable "New Year Wishes" text + pre-burst spark anticipation
-          float flare = 1.0 + 0.55 * sstep(-0.35, 0.0, tau);
-          float tw = 0.85 + 0.24 * sin(uCycleT * 3.4 + aWishMeta.y);
-          finalCol = mix(aWishTextCol, vec3(1.0, 0.96, 0.85), 0.35 * (flare - 1.0)) * tw * flare * 0.88;
+        if (!isSideShell) {
+          vec3 pText = textAnchor + uCamRight * (aWishPos.x * textScale) + uCamUp * (aWishPos.y * textScale);
+          float fadeIn = sstep(0.0, 1.85, uCycleT);
+          worldPos = pText;
+          visAlpha = fadeIn * uGlobalVis;
+
+          if (tau <= 0.0) {
+            float flare = 1.0 + 0.55 * sstep(-0.35, 0.0, tau);
+            float tw = 0.85 + 0.24 * sin(uCycleT * 3.4 + aWishMeta.y);
+            finalCol = mix(aWishTextCol, vec3(1.0, 0.96, 0.85), 0.35 * (flare - 1.0)) * tw * flare * 0.88;
+          } else {
+            vec3 clusterBase = textAnchor + uCamRight * (aWishPos.z * textScale) + uCamUp * (aWishPos.w * textScale);
+            float dragK = 1.42;
+            float expTerm = (1.0 - exp(-dragK * tau)) / dragK;
+            float gravDrop = 0.5 * 0.38 * tau * tau;
+
+            vec3 offset3d = uCamRight * (aWishBurst.x * expTerm)
+                          + uCamUp * (aWishBurst.y * expTerm + 0.58 * sstep(0.0, 0.45, tau) - gravDrop)
+                          + uCamFwd * (aWishBurst.z * expTerm);
+
+            float launchBlend = sstep(0.0, 0.14, tau);
+            worldPos = mix(pText, mix(pText, clusterBase, 0.25) + offset3d, launchBlend);
+
+            float flash = exp(-tau * 7.5);
+            float crackle = sparkKind > 1.5
+              ? (0.25 + 1.45 * pow(0.5 + 0.5 * sin(tau * 26.0 + aWishMeta.y), 4.0))
+              : (0.76 + 0.32 * sin(tau * 9.0 + aWishMeta.y));
+            float fadeOut = 1.0 - sstep(2.8, 5.6, tau);
+
+            vec3 burstCol = mix(aWishTextCol, aWishFireCol, sstep(0.0, 0.22, tau));
+            burstCol = mix(burstCol, vec3(1.0, 0.97, 0.88), flash * 0.72);
+            finalCol = burstCol * crackle * (1.28 + 0.75 * flash) * fadeOut;
+            visAlpha = fadeOut * uGlobalVis;
+            ptBase = (2.15 + 1.15 * flash) * aWishMeta.w;
+          }
         } else {
-          // Firework ignition lift & 3D chrysanthemum burst trajectories
-          vec3 clusterBase = textAnchor + uCamRight * (aWishPos.z * textScale) + uCamUp * (aWishPos.w * textScale);
-          float dragK = 2.10;
-          float expTerm = (1.0 - exp(-dragK * tau)) / dragK;
-          float gravDrop = 0.5 * 0.42 * tau * tau;
+          // Flanking Left & Right Full-Screen Firework Salvos
+          vec3 sideCenter = uCamPos
+            + uCamFwd * uFocusDist
+            + uCamRight * (aWishPos.z * uAspect * uFocusDist * uFovTan)
+            + uCamUp * (aWishPos.w * uFocusDist * uFovTan);
 
-          vec3 offset3d = uCamRight * (aWishBurst.x * expTerm)
-                        + uCamUp * (aWishBurst.y * expTerm + 0.16 * sstep(0.0, 0.35, tau) - gravDrop)
-                        + uCamFwd * (aWishBurst.z * expTerm);
+          if (tau < 0.0 && tau > -0.45 && aWishPos.y > 0.5) {
+            // Luminous comet rocket shooting up to the left/right burst height
+            float rU = clamp((tau + 0.45) / 0.45, 0.0, 1.0);
+            float trailOffset = rU - aWishPos.x * 0.16;
+            float launchY = mix(-0.48, 0.0, clamp(trailOffset, 0.0, 1.0)) * uFocusDist * uFovTan;
+            worldPos = sideCenter + uCamUp * launchY + uCamRight * ((aWishPos.x - 0.5) * 0.025);
+            finalCol = mix(aWishFireCol, vec3(1.0, 0.96, 0.85), 0.55) * (1.15 * clamp(1.0 - aWishPos.x * 0.6, 0.2, 1.0));
+            visAlpha = uGlobalVis * smoothstep(-0.45, -0.35, tau);
+            ptBase = 2.4;
+          } else if (tau >= 0.0) {
+            float dragK = 1.38;
+            float expTerm = (1.0 - exp(-dragK * tau)) / dragK;
+            float gravDrop = 0.5 * 0.38 * tau * tau;
 
-          // Blend smoothly from exact letter origin into radial burst shell
-          float launchBlend = sstep(0.0, 0.14, tau);
-          worldPos = mix(pText, mix(pText, clusterBase, 0.25) + offset3d, launchBlend);
+            vec3 offset3d = uCamRight * (aWishBurst.x * expTerm)
+                          + uCamUp * (aWishBurst.y * expTerm - gravDrop)
+                          + uCamFwd * (aWishBurst.z * expTerm);
+            worldPos = sideCenter + offset3d;
 
-          float flash = exp(-tau * 7.5);
-          float crackle = aWishMeta.z > 1.5
-            ? (0.25 + 1.45 * pow(0.5 + 0.5 * sin(tau * 26.0 + aWishMeta.y), 4.0))
-            : (0.76 + 0.32 * sin(tau * 9.0 + aWishMeta.y));
-          float fadeOut = 1.0 - sstep(2.6, 5.4, tau);
+            float flash = exp(-tau * 7.0);
+            float crackle = sparkKind > 1.5
+              ? (0.25 + 1.50 * pow(0.5 + 0.5 * sin(tau * 26.0 + aWishMeta.y), 4.0))
+              : (0.76 + 0.34 * sin(tau * 8.5 + aWishMeta.y));
+            float fadeOut = 1.0 - sstep(2.9, 5.7, tau);
 
-          vec3 burstCol = mix(aWishTextCol, aWishFireCol, sstep(0.0, 0.22, tau));
-          burstCol = mix(burstCol, vec3(1.0, 0.97, 0.88), flash * 0.72);
-          finalCol = burstCol * crackle * (1.28 + 0.75 * flash) * fadeOut;
-          visAlpha = fadeOut * uGlobalVis;
-          ptBase = (2.15 + 1.15 * flash) * aWishMeta.w;
+            vec3 burstCol = mix(aWishFireCol, vec3(1.0, 0.97, 0.88), flash * 0.72);
+            finalCol = burstCol * crackle * (1.22 + 0.80 * flash) * fadeOut;
+            visAlpha = fadeOut * uGlobalVis;
+            ptBase = (2.15 + 1.25 * flash) * aWishMeta.w;
+          }
         }
 
         if (visAlpha <= 0.002) {
