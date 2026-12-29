@@ -998,7 +998,11 @@
         PTS_RIBBON +
         PTS_LIGHTS; // 79,750
       const PTS_SNOW = 3200;
-      const PTS_FALL = 3212; // 38 falling 5-petal flowers (1672) + 44 tumbling petals (1540)
+      const N_FALL_FLOWERS = 114; // 3x (was 38)
+      const PTS_PER_FALL_FLOWER = 96;
+      const N_FALL_PETALS = 132;  // 3x (was 44)
+      const PTS_PER_FALL_PETAL = 72;
+      const PTS_FALL = N_FALL_FLOWERS * PTS_PER_FALL_FLOWER + N_FALL_PETALS * PTS_PER_FALL_PETAL; // 20,448
 
       const aParam = new Float32Array(TOTAL_BOUQUET * 4);
       const aExtra = new Float32Array(TOTAL_BOUQUET * 4);
@@ -1727,7 +1731,7 @@
         }
       }
 
-      // 9. Falling Flowers & Curled Petals During Transition (38 flowers x 44 + 44 petals x 35 = 3,212)
+      // 9. Falling Flowers & Curled Petals During Transition (114 flowers x 96 + 132 petals x 72 = 20,448)
       const fallLocal = new Float32Array(PTS_FALL * 3);
       const fallCenter = new Float32Array(PTS_FALL * 3);
       const fallCol = new Float32Array(PTS_FALL * 3);
@@ -1747,34 +1751,34 @@
         fPtr++;
       }
 
-      // 38 falling 5-petal starry flowers
-      for (let f = 0; f < 38; f++) {
-        const cx = (rng() * 2 - 1) * 2.25;
-        const cy = (rng() * 2 - 1) * 2.4;
-        const cz = -1.1 + rng() * 3.2;
-        const fScale = 0.068 + rng() * 0.048;
-        const fallV = 0.36 + rng() * 0.32;
-        const spinSp = (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 1.8);
+      // 114 falling 5-petal starry flowers (3x count & denser per-flower petals)
+      for (let f = 0; f < N_FALL_FLOWERS; f++) {
+        const cx = (rng() * 2 - 1) * 2.40;
+        const cy = (rng() * 2 - 1) * 2.55;
+        const cz = -1.2 + rng() * 3.4;
+        const fScale = 0.068 + rng() * 0.052;
+        const fallV = 0.34 + rng() * 0.34;
+        const spinSp = (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 1.9);
         const swayP = rng() * Math.PI * 2;
         const petSub = f % 3;
         const rot = orthonormalBasisFromUp([randn(rng) * 0.5, 0.7, randn(rng) * 0.5 + 0.5]);
 
-        for (let k = 0; k < 44; k++) {
+        for (let k = 0; k < PTS_PER_FALL_FLOWER; k++) {
           let lx, ly, lz, rId, rSub, br;
-          if (k < 38) {
+          if (k < 82) {
             const pid = k % 5;
             const tTh = pid * ((Math.PI * 2) / 5);
-            const pr = Math.sqrt(0.20 + rng() * 0.80) * fScale;
-            const angPt = tTh + randn(rng) * 0.22 * (1.0 - 0.3 * pr / fScale);
+            const pr = Math.sqrt(0.18 + rng() * 0.82) * fScale;
+            const angPt = tTh + randn(rng) * 0.21 * (1.0 - 0.32 * pr / fScale);
             lx = pr * Math.cos(angPt);
             ly = 0.24 * (pr * pr) / fScale;
             lz = pr * Math.sin(angPt);
-            rId = 3; rSub = petSub; br = 1.08 + rng() * 0.45;
+            rId = 3; rSub = petSub; br = pr > fScale * 0.86 ? 0.92 : (0.64 + rng() * 0.32);
           } else {
             const angC = rng() * Math.PI * 2;
-            const radC = Math.sqrt(rng()) * fScale * 0.24;
+            const radC = Math.sqrt(rng()) * fScale * 0.25;
             lx = radC * Math.cos(angC); ly = rng() * 0.008; lz = radC * Math.sin(angC);
-            rId = 3; rSub = 3; br = 1.65;
+            rId = 3; rSub = 3; br = 1.18;
           }
           const rx = rot[0][0] * lx + rot[1][0] * ly + rot[2][0] * lz;
           const ry = rot[0][1] * lx + rot[1][1] * ly + rot[2][1] * lz;
@@ -1783,22 +1787,22 @@
         }
       }
 
-      // 44 falling curled rose petals
-      for (let p = 0; p < 44; p++) {
-        const cx = (rng() * 2 - 1) * 2.30;
-        const cy = (rng() * 2 - 1) * 2.4;
-        const cz = -1.2 + rng() * 3.4;
-        const pScale = 0.078 + rng() * 0.044;
-        const fallV = 0.32 + rng() * 0.28;
-        const spinSp = (rng() < 0.5 ? -1 : 1) * (1.4 + rng() * 2.1);
+      // 132 falling curled rose petals (3x count & denser velvety petals)
+      for (let p = 0; p < N_FALL_PETALS; p++) {
+        const cx = (rng() * 2 - 1) * 2.45;
+        const cy = (rng() * 2 - 1) * 2.55;
+        const cz = -1.3 + rng() * 3.6;
+        const pScale = 0.076 + rng() * 0.048;
+        const fallV = 0.30 + rng() * 0.30;
+        const spinSp = (rng() < 0.5 ? -1 : 1) * (1.4 + rng() * 2.2);
         const swayP = rng() * Math.PI * 2;
         const isPinkP = p % 2 === 0;
         const rot = orthonormalBasisFromUp([randn(rng) * 0.7, 0.8, randn(rng) * 0.7]);
 
-        for (let k = 0; k < 35; k++) {
-          const isRim = k < 14;
+        for (let k = 0; k < PTS_PER_FALL_PETAL; k++) {
+          const isRim = k < 28;
           const u = isRim ? (rng() * 2 - 1) * 0.96 : (rng() * 2 - 1) * 0.90;
-          const v = isRim ? 0.90 + rng() * 0.10 : Math.pow(rng(), 0.75);
+          const v = isRim ? 0.90 + rng() * 0.10 : Math.pow(rng(), 0.72);
           const wV = Math.sin(Math.PI * Math.pow(v, 0.65));
           const lx = u * wV * pScale * 0.72;
           const ly = (v - 0.5) * pScale * 1.15;
@@ -1807,7 +1811,7 @@
           const ry = rot[0][1] * lx + rot[1][1] * ly + rot[2][1] * lz;
           const rz = rot[0][2] * lx + rot[1][2] * ly + rot[2][2] * lz;
           const roleSub = (isPinkP ? 0 : 1) + (isRim ? 2 : 0);
-          pushFall(rx, ry, rz, cx, cy, cz, 4, roleSub, fallV, spinSp, swayP, isRim ? 1.25 : 0.75);
+          pushFall(rx, ry, rz, cx, cy, cz, 4, roleSub, fallV, spinSp, swayP, isRim ? 0.95 : 0.54);
         }
       }
 
@@ -2516,13 +2520,13 @@
         vec3 col = mix(aCol, transAccent, 0.38 * uTransShift);
 
         float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.45, 1.45);
-        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 9.5 * uDofStrength * (uPixelHeight / 1920.0);
-        float ptSize = clamp(2.2 + coc * 2.2, 1.9, 22.0);
+        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 9.0 * uDofStrength * (uPixelHeight / 1920.0);
+        float ptSize = clamp(2.0 + coc * 2.0, 1.75, 20.0);
         gl_PointSize = ptSize;
 
-        float energyScale = (2.2 * 2.2) / (ptSize * ptSize);
-        vColor = col * aMeta.w * uFallEnv * distAtten * mix(1.0, energyScale, sstep(2.3, 6.0, ptSize)) * 0.85;
-        vSoftness = sstep(2.3, 7.5, ptSize);
+        float energyScale = (2.0 * 2.0) / (ptSize * ptSize);
+        vColor = col * aMeta.w * uFallEnv * distAtten * mix(1.0, energyScale, sstep(2.2, 6.0, ptSize)) * 0.68;
+        vSoftness = sstep(2.2, 7.5, ptSize);
       }
     `;
 
