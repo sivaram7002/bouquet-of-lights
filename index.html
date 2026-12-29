@@ -58,6 +58,7 @@
 <body>
   <canvas id="glCanvas"></canvas>
   <canvas id="codeCanvas"></canvas>
+  <audio id="bgAudio" src="./bouquet_audio.mp3" preload="auto" autoplay loop playsinline></audio>
 
   <script>
     // =========================================================================
@@ -3230,6 +3231,35 @@
     let dragging = false;
     let lastX = 0, lastY = 0;
 
+    const bgAudio = document.getElementById("bgAudio");
+    let audioStarted = false;
+    let audioAttemptInFlight = false;
+
+    function tryStartAudioFromBeginning() {
+      if (!bgAudio || audioStarted || audioAttemptInFlight) return;
+      audioAttemptInFlight = true;
+      try {
+        bgAudio.volume = 1.0;
+        if (bgAudio.paused) {
+          bgAudio.currentTime = 0;
+        }
+        const res = bgAudio.play();
+        if (res && typeof res.then === "function") {
+          res.then(() => {
+            audioStarted = true;
+            audioAttemptInFlight = false;
+          }).catch(() => {
+            audioAttemptInFlight = false;
+          });
+        } else {
+          audioStarted = !bgAudio.paused;
+          audioAttemptInFlight = false;
+        }
+      } catch (_) {
+        audioAttemptInFlight = false;
+      }
+    }
+
     function requestExclusiveFullscreen() {
       const root = document.documentElement;
       const fn = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
@@ -3241,8 +3271,20 @@
     }
 
     requestExclusiveFullscreen();
-    window.addEventListener("pointerdown", () => requestExclusiveFullscreen(), { passive: true });
+    tryStartAudioFromBeginning();
+    if (bgAudio) {
+      bgAudio.addEventListener("canplaythrough", tryStartAudioFromBeginning, { once: true });
+    }
+    window.addEventListener("pointerdown", () => {
+      requestExclusiveFullscreen();
+      tryStartAudioFromBeginning();
+    }, { passive: true });
+    window.addEventListener("touchstart", () => {
+      requestExclusiveFullscreen();
+      tryStartAudioFromBeginning();
+    }, { passive: true });
     window.addEventListener("keydown", (e) => {
+      tryStartAudioFromBeginning();
       if (e.key === "f" || e.key === "F" || e.key === "Enter" || e.key === " ") {
         requestExclusiveFullscreen();
       }
