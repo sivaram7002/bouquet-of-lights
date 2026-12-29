@@ -43,6 +43,7 @@
     #glCanvas {
       z-index: 1;
       cursor: grab;
+      touch-action: none;
     }
 
     #glCanvas:active {
@@ -3269,11 +3270,17 @@
       return { az, el, dist, targetY, fov, focusDist, dofStrength };
     }
 
+    const ZOOM_MIN = 0.32;
+    const ZOOM_MAX = 2.35;
     let orbitAz = 0.0;
     let orbitEl = 0.0;
     let orbitZoom = 1.0;
+    let targetOrbitZoom = 1.0;
     let dragging = false;
     let lastX = 0, lastY = 0;
+    let pinchStartDist = 0.0;
+    let pinchStartZoom = 1.0;
+    let touchDragX = 0.0, touchDragY = 0.0, touchDragging = false;
 
     const bgAudio = document.getElementById("bgAudio");
     let audioStarted = false;
@@ -3331,6 +3338,9 @@
       targetSplash: 0.0,
       splash: 0.0,
       splashAge: 0.0,
+      twoHandAnchorSpan: null,
+      twoHandAnchorZoom: 1.0,
+      twoHandZoomLocked: false,
       lastTwistAngle: null,
       lastPalmX: null,
       lastMotionMs: 0,
@@ -3384,13 +3394,13 @@
           handLandmarker = await HandLandmarker.createFromOptions(vision, {
             baseOptions: { modelAssetPath, delegate: "GPU" },
             runningMode: "VIDEO",
-            numHands: 1,
+            numHands: 2,
           });
         } catch (_) {
           handLandmarker = await HandLandmarker.createFromOptions(vision, {
             baseOptions: { modelAssetPath, delegate: "CPU" },
             runningMode: "VIDEO",
-            numHands: 1,
+            numHands: 2,
           });
         }
       } catch (_) {
@@ -3408,7 +3418,7 @@
       };
     }
 
-    function processHandLandmarks(lm, nowMs) {
+    function processHandLandmarks(lm, nowMs, secondLm = null) {
       const wrist = lm[0];
       const idxMcp = lm[5], midMcp = lm[9], rngMcp = lm[13], pnkMcp = lm[17];
       const palmSize = Math.max(0.06, Math.hypot(midMcp.x - wrist.x, midMcp.y - wrist.y));
@@ -3443,15 +3453,43 @@
         handState.targetBloom = Math.max(0.0, Math.min(1.0, (openness - 0.25) / 0.75));
       }
 
-      // 3) Thumb-index pinch -> Zoom in/out (gated away from closed fist splash)
-      if (!handState.isClosedFist && (!fMid.curled || !fRng.curled)) {
-        const pinchNorm = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
-        const zoomU = Math.max(0.0, Math.min(1.0, (pinchNorm - 0.22) / 0.83));
-        handState.targetZoom = 0.52 + zoomU * 0.96;
+      const isPeace = fIdx.up && fMid.up && fRng.curled && fPnk.curled;
+
+      // 3) Zoom In & Zoom Out (2-hand spread/bring-together OR 1-hand pinch/wide-spread, gated away from closed fist & peace)
+      if (secondLm && !handState.isClosedFist) {
+        const sWrist = secondLm[0];
+        const sMidMcp = secondLm[9];
+        const sPalmSize = Math.max(0.06, Math.hypot(sMidMcp.x - sWrist.x, sMidMcp.y - sWrist.y));
+        const sPalmX = 1.0 - (sWrist.x + secondLm[5].x + sMidMcp.x + secondLm[13].x + secondLm[17].x) * 0.2;
+        const sPalmY = (sWrist.y + secondLm[5].y + sMidMcp.y + secondLm[13].y + secondLm[17].y) * 0.2;
+        const avgPalm = Math.max(0.06, (palmSize + sPalmSize) * 0.5);
+        const relSpan = Math.hypot(sPalmX - palmX, sPalmY - palmY) / avgPalm;
+        if (handState.twoHandAnchorSpan === null) {
+          handState.twoHandAnchorSpan = Math.max(0.35, relSpan);
+          handState.twoHandAnchorZoom = handState.targetZoom;
+        }
+        const ratio = handState.twoHandAnchorSpan / Math.max(0.28, relSpan);
+        handState.targetZoom = Math.max(0.34, Math.min(2.25, handState.twoHandAnchorZoom * Math.pow(ratio, 1.25)));
+        handState.twoHandZoomLocked = true;
+      } else {
+        handState.twoHandAnchorSpan = null;
+        if (!handState.isClosedFist && !isPeace) {
+          const pinchNorm = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
+          if (pinchNorm < 0.44) {
+            const inU = Math.max(0.0, Math.min(1.0, (pinchNorm - 0.16) / 0.28));
+            handState.targetZoom = 0.34 + inU * 0.66;
+            handState.twoHandZoomLocked = false;
+          } else if (pinchNorm > 1.18) {
+            const outU = Math.max(0.0, Math.min(1.0, (pinchNorm - 1.18) / 0.38));
+            handState.targetZoom = 1.0 + outU * 1.20;
+            handState.twoHandZoomLocked = false;
+          } else if (!handState.twoHandZoomLocked) {
+            handState.targetZoom = 1.0;
+          }
+        }
       }
 
       // 4) Peace sign (index + middle up, ring + pinky curled) -> Trigger New Year Wishes fireworks
-      const isPeace = fIdx.up && fMid.up && fRng.curled && fPnk.curled;
       if (isPeace) {
         handState.peaceHoldFrames++;
         if (handState.peaceHoldFrames >= 5 && nowMs - handState.lastPeaceTriggerMs > 6000 && simTime >= 5.0) {
@@ -3498,9 +3536,10 @@
           try {
             const res = handLandmarker.detectForVideo(camVideo, lastDetectMs);
             if (res && res.landmarks && res.landmarks.length > 0) {
-              processHandLandmarks(res.landmarks[0], nowMs);
+              processHandLandmarks(res.landmarks[0], nowMs, res.landmarks[1] || null);
             } else if (nowMs - handState.lastSeenMs > 450) {
               handState.active = false;
+              handState.twoHandAnchorSpan = null;
             }
           } catch (_) {}
         }
@@ -3512,6 +3551,8 @@
         handState.targetEl += (0.0 - handState.targetEl) * decayK;
         handState.targetZoom += (1.0 - handState.targetZoom) * decayK;
         handState.bloomMix += (0.0 - handState.bloomMix) * (1.0 - Math.exp(-1.4 * dt));
+        handState.twoHandAnchorSpan = null;
+        handState.twoHandZoomLocked = false;
         if (nowMs - handState.lastSeenMs > 1800) {
           handState.isClosedFist = false;
           handState.targetSplash = 0.0;
@@ -3560,10 +3601,22 @@
       ensureCameraAndModel();
       if (e.key === "f" || e.key === "F" || e.key === "Enter" || e.key === " ") {
         requestExclusiveFullscreen();
+      } else if (e.key === "+" || e.key === "=" || e.key === "ArrowUp") {
+        targetOrbitZoom = Math.max(ZOOM_MIN, targetOrbitZoom * 0.88);
+      } else if (e.key === "-" || e.key === "_" || e.key === "ArrowDown") {
+        targetOrbitZoom = Math.min(ZOOM_MAX, targetOrbitZoom * 1.13);
+      } else if (e.key === "0") {
+        orbitAz = 0.0;
+        orbitEl = 0.0;
+        targetOrbitZoom = 1.0;
+        orbitZoom = 1.0;
+        handState.targetZoom = 1.0;
+        handState.twoHandZoomLocked = false;
       }
     });
 
     glCanvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") return;
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -3577,12 +3630,57 @@
       lastY = e.clientY;
     });
     glCanvas.addEventListener("wheel", (e) => {
-      orbitZoom = Math.max(0.45, Math.min(1.65, orbitZoom * (1.0 + e.deltaY * 0.0008)));
+      if (e.ctrlKey) e.preventDefault();
+      const sens = e.ctrlKey ? 0.0085 : 0.0011;
+      targetOrbitZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, targetOrbitZoom * Math.exp(e.deltaY * sens)));
+    }, { passive: false });
+    glCanvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        touchDragging = false;
+        pinchStartDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        pinchStartZoom = targetOrbitZoom;
+      } else if (e.touches.length === 1) {
+        touchDragging = true;
+        touchDragX = e.touches[0].clientX;
+        touchDragY = e.touches[0].clientY;
+      }
+    }, { passive: false });
+    glCanvas.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const curDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (pinchStartDist > 8) {
+          targetOrbitZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, pinchStartZoom * (pinchStartDist / Math.max(8, curDist))));
+        }
+      } else if (e.touches.length === 1 && touchDragging) {
+        orbitAz -= (e.touches[0].clientX - touchDragX) * 0.006;
+        orbitEl = Math.max(-0.55, Math.min(0.95, orbitEl + (e.touches[0].clientY - touchDragY) * 0.006));
+        touchDragX = e.touches[0].clientX;
+        touchDragY = e.touches[0].clientY;
+      }
+    }, { passive: false });
+    glCanvas.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) pinchStartDist = 0.0;
+      if (e.touches.length === 0) touchDragging = false;
+    }, { passive: true });
+    glCanvas.addEventListener("touchcancel", () => {
+      pinchStartDist = 0.0;
+      touchDragging = false;
     }, { passive: true });
     glCanvas.addEventListener("dblclick", () => {
       orbitAz = 0.0;
       orbitEl = 0.0;
+      targetOrbitZoom = 1.0;
       orbitZoom = 1.0;
+      handState.targetZoom = 1.0;
+      handState.twoHandZoomLocked = false;
       requestExclusiveFullscreen();
     });
 
@@ -3675,10 +3773,12 @@
       drawCodeEditor(codeCtx, viewW, viewH, charProgress, t);
 
       // 2) Camera & Transition Color-Shift Curves + Smooth Hand Gesture Overrides
+      orbitZoom += (targetOrbitZoom - orbitZoom) * (1.0 - Math.exp(-10.0 * dt));
       const cam = evaluateCamera(t);
       const az = cam.az + orbitAz + handState.az;
       const el = Math.max(-0.35, Math.min(1.48, cam.el + orbitEl + handState.el));
-      const dist = cam.dist * orbitZoom * handState.zoom;
+      const dist = Math.max(1.25, Math.min(16.0, cam.dist * orbitZoom * handState.zoom));
+      const liveFocusDist = Math.max(0.85, dist - (cam.dist - cam.focusDist));
       const camPos = [
         dist * Math.cos(el) * Math.sin(az),
         cam.targetY + dist * Math.sin(el),
@@ -3743,7 +3843,7 @@
         gl.uniform3fv(gl.getUniformLocation(progBouquet, "uCamFwd"), camFwd);
         gl.uniform1f(gl.getUniformLocation(progBouquet, "uFovTan"), fovTan);
         gl.uniform1f(gl.getUniformLocation(progBouquet, "uAspect"), aspect);
-        gl.uniform1f(gl.getUniformLocation(progBouquet, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uFocusDist"), liveFocusDist);
         gl.uniform1f(gl.getUniformLocation(progBouquet, "uDofStrength"), cam.dofStrength);
         gl.uniform1f(gl.getUniformLocation(progBouquet, "uPixelHeight"), glCanvas.height);
         // Full-screen IDE maps directly to [-1, 1] x [-1, 1] NDC!
@@ -3767,7 +3867,7 @@
         gl.uniform3fv(gl.getUniformLocation(progSnow, "uCamFwd"), camFwd);
         gl.uniform1f(gl.getUniformLocation(progSnow, "uFovTan"), fovTan);
         gl.uniform1f(gl.getUniformLocation(progSnow, "uAspect"), aspect);
-        gl.uniform1f(gl.getUniformLocation(progSnow, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progSnow, "uFocusDist"), liveFocusDist);
         gl.uniform1f(gl.getUniformLocation(progSnow, "uDofStrength"), cam.dofStrength);
         gl.uniform1f(gl.getUniformLocation(progSnow, "uPixelHeight"), glCanvas.height);
         gl.bindVertexArray(vaoSnow);
@@ -3788,7 +3888,7 @@
         gl.uniform3fv(gl.getUniformLocation(progFly, "uCamFwd"), camFwd);
         gl.uniform1f(gl.getUniformLocation(progFly, "uFovTan"), fovTan);
         gl.uniform1f(gl.getUniformLocation(progFly, "uAspect"), aspect);
-        gl.uniform1f(gl.getUniformLocation(progFly, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uFocusDist"), liveFocusDist);
         gl.uniform1f(gl.getUniformLocation(progFly, "uDofStrength"), cam.dofStrength);
         gl.uniform1f(gl.getUniformLocation(progFly, "uPixelHeight"), glCanvas.height);
         gl.uniform3fv(gl.getUniformLocation(progFly, "uShiftGold"), PALETTE[10]);
@@ -3810,7 +3910,7 @@
         gl.uniform3fv(gl.getUniformLocation(progFall, "uCamFwd"), camFwd);
         gl.uniform1f(gl.getUniformLocation(progFall, "uFovTan"), fovTan);
         gl.uniform1f(gl.getUniformLocation(progFall, "uAspect"), aspect);
-        gl.uniform1f(gl.getUniformLocation(progFall, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uFocusDist"), liveFocusDist);
         gl.uniform1f(gl.getUniformLocation(progFall, "uDofStrength"), cam.dofStrength);
         gl.uniform1f(gl.getUniformLocation(progFall, "uPixelHeight"), glCanvas.height);
         gl.uniform3fv(gl.getUniformLocation(progFall, "uShiftGold"), PALETTE[10]);
@@ -3830,7 +3930,7 @@
         gl.uniform3fv(gl.getUniformLocation(progDna, "uCamFwd"), camFwd);
         gl.uniform1f(gl.getUniformLocation(progDna, "uFovTan"), fovTan);
         gl.uniform1f(gl.getUniformLocation(progDna, "uAspect"), aspect);
-        gl.uniform1f(gl.getUniformLocation(progDna, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progDna, "uFocusDist"), liveFocusDist);
         gl.uniform1f(gl.getUniformLocation(progDna, "uDofStrength"), cam.dofStrength);
         gl.uniform1f(gl.getUniformLocation(progDna, "uPixelHeight"), glCanvas.height);
         gl.uniform3fv(gl.getUniformLocation(progDna, "uShiftGold"), PALETTE[10]);
@@ -3869,7 +3969,7 @@
         gl.uniform3fv(gl.getUniformLocation(progWish, "uCamFwd"), camFwd);
         gl.uniform1f(gl.getUniformLocation(progWish, "uFovTan"), fovTan);
         gl.uniform1f(gl.getUniformLocation(progWish, "uAspect"), aspect);
-        gl.uniform1f(gl.getUniformLocation(progWish, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progWish, "uFocusDist"), liveFocusDist);
         gl.uniform1f(gl.getUniformLocation(progWish, "uDofStrength"), cam.dofStrength);
         gl.uniform1f(gl.getUniformLocation(progWish, "uPixelHeight"), glCanvas.height);
         gl.bindVertexArray(vaoWish);
