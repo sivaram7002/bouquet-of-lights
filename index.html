@@ -1811,9 +1811,9 @@
         }
       }
 
-      // 10. Swarm of Dense Luminous Butterflies Looping the Bouquet (40 x 788 = 31,520 pts)
-      const N_BUTTERFLIES = 40;
-      const PTS_PER_FLY = 788;
+      // 10. Swarm of Ultra-Dense Luminous Butterflies Looping the Bouquet (56 x 1,420 = 79,520 pts)
+      const N_BUTTERFLIES = 56;
+      const PTS_PER_FLY = 1420;
       const PTS_FLY = N_BUTTERFLIES * PTS_PER_FLY;
       const flyLocal = new Float32Array(PTS_FLY * 4);   // lx, ly, lz, side (-1, 0, +1)
       const flyOrbit0 = new Float32Array(PTS_FLY * 4);  // baseRadius, orbitSpeed, phase0, yCenter
@@ -1869,80 +1869,80 @@
         const flapAmp = 0.68 + rng() * 0.22;
         const wingStyle = (b % 3) + 1;
 
-        // 1) Dense body, thorax & head (36 pts)
-        for (let k = 0; k < 36; k++) {
-          const tb = k / 35.0;
+        // 1) Dense body, thorax & head (60 pts)
+        for (let k = 0; k < 60; k++) {
+          const tb = k / 59.0;
           const lz = (-0.54 + tb * 0.92) * s;
-          const thickness = k >= 31 ? 0.042 : (0.022 + 0.024 * Math.sin(tb * Math.PI));
+          const thickness = k >= 52 ? 0.044 : (0.022 + 0.026 * Math.sin(tb * Math.PI));
           const lx = randn(rng) * thickness * s;
           const ly = randn(rng) * thickness * 0.72 * s;
-          pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.0, k >= 31 ? 1.25 : 0.78, flapSp, flapPh, flapAmp);
+          pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.0, k >= 52 ? 0.95 : 0.58, flapSp, flapPh, flapAmp);
         }
 
-        // 2) Graceful antennae (2 x 16 = 32 pts)
+        // 2) Graceful antennae (2 x 24 = 48 pts)
         for (const sgn of [-1.0, 1.0]) {
-          for (let k = 0; k < 16; k++) {
-            const ta = (k + 1) / 16.0;
+          for (let k = 0; k < 24; k++) {
+            const ta = (k + 1) / 24.0;
             const lx = sgn * (0.032 + 0.19 * Math.pow(ta, 1.28)) * s;
             const ly = (0.05 + 0.17 * Math.sin(ta * 2.15)) * s;
             const lz = (0.36 + 0.35 * ta) * s;
-            pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.4, k >= 14 ? 1.20 : 0.62, flapSp, flapPh, flapAmp);
+            pushFly(lx, ly, lz, 0.0, o0, o1, 0, 0.4, k >= 21 ? 0.92 : 0.48, flapSp, flapPh, flapAmp);
           }
         }
 
-        // 3) Dense Left & Right Forewings & Hindwings (360 pts per side)
+        // 3) Ultra-Dense Left & Right Forewings & Hindwings (656 pts per side)
         for (const sgn of [-1.0, 1.0]) {
-          // Forewing (220 pts: 130 dense fill, 56 luminous wingtip/rim, 34 radiating veins)
-          for (let k = 0; k < 220; k++) {
+          // Forewing (410 pts: 270 dense interior scales, 90 luminous wingtip/rim, 50 radiating veins)
+          for (let k = 0; k < 410; k++) {
             let eta, rf, br, mixT;
-            if (k < 130) {
+            if (k < 270) {
               eta = rng();
-              rf = Math.sqrt(0.06 + rng() * 0.88);
-              br = 0.34 + 0.30 * rf;
+              rf = Math.sqrt(0.04 + rng() * 0.90);
+              br = 0.21 + 0.19 * rf;
               mixT = rf * 0.78;
-            } else if (k < 186) {
-              eta = (k - 130) / 55.0;
+            } else if (k < 360) {
+              eta = (k - 270) / 89.0;
               rf = 0.945 + rng() * 0.055;
-              br = 0.95 + rng() * 0.22;
+              br = 0.62 + rng() * 0.18;
               mixT = 1.0;
             } else {
-              const vIdx = (k - 186) % 5;
-              eta = 0.12 + vIdx * 0.19 + (rng() - 0.5) * 0.018;
-              rf = 0.16 + ((k - 186) / 34.0) * 0.78;
-              br = 0.72;
+              const vIdx = (k - 360) % 6;
+              eta = 0.10 + vIdx * 0.155 + (rng() - 0.5) * 0.015;
+              rf = 0.14 + ((k - 360) / 50.0) * 0.80;
+              br = 0.46;
               mixT = 0.84;
             }
             const th = 0.40 + eta * 1.48;
             const wR = (0.86 + 0.32 * Math.sin(eta * Math.PI) + 0.16 * Math.sin(eta * Math.PI * 2.0)) * s;
-            const xAbs = 0.025 * s + rf * wR * Math.sin(th);
+            const xAbs = 0.024 * s + rf * wR * Math.sin(th);
             const lz = 0.16 * s + rf * wR * Math.cos(th);
             const ly = 0.035 * s * Math.sin(Math.PI * rf);
             pushFly(sgn * xAbs, ly, lz, sgn, o0, o1, wingStyle, mixT, br, flapSp, flapPh, flapAmp);
           }
 
-          // Hindwing (140 pts: 86 dense fill, 40 scalloped rim, 14 veins)
-          for (let k = 0; k < 140; k++) {
+          // Hindwing (246 pts: 166 dense interior scales, 56 scalloped rim, 24 veins)
+          for (let k = 0; k < 246; k++) {
             let eta, rf, br, mixT;
-            if (k < 86) {
+            if (k < 166) {
               eta = rng();
-              rf = Math.sqrt(0.06 + rng() * 0.88);
-              br = 0.32 + 0.28 * rf;
+              rf = Math.sqrt(0.04 + rng() * 0.90);
+              br = 0.20 + 0.18 * rf;
               mixT = rf * 0.72;
-            } else if (k < 126) {
-              eta = (k - 86) / 39.0;
+            } else if (k < 222) {
+              eta = (k - 166) / 55.0;
               rf = 0.94 + rng() * 0.06;
-              br = 0.88 + rng() * 0.20;
+              br = 0.58 + rng() * 0.16;
               mixT = 0.96;
             } else {
-              const vIdx = (k - 126) % 4;
-              eta = 0.18 + vIdx * 0.22 + (rng() - 0.5) * 0.02;
-              rf = 0.20 + ((k - 126) / 14.0) * 0.72;
-              br = 0.68;
+              const vIdx = (k - 222) % 4;
+              eta = 0.16 + vIdx * 0.22 + (rng() - 0.5) * 0.016;
+              rf = 0.18 + ((k - 222) / 24.0) * 0.74;
+              br = 0.44;
               mixT = 0.80;
             }
             const th = 1.74 + eta * 1.16;
             const wR = (0.64 + 0.20 * Math.sin(eta * Math.PI) + 0.055 * Math.cos(eta * Math.PI * 3.0)) * s;
-            const xAbs = 0.025 * s + rf * wR * Math.sin(th);
+            const xAbs = 0.024 * s + rf * wR * Math.sin(th);
             const lz = -0.02 * s + rf * wR * Math.cos(th);
             const ly = 0.02 * s * Math.sin(Math.PI * rf);
             pushFly(sgn * xAbs, ly, lz, sgn, o0, o1, wingStyle, mixT, br, flapSp, flapPh, flapAmp);
@@ -2025,11 +2025,6 @@
       uniform vec4 uCodeBoxNdc;
       uniform vec3 uShiftGold;
       uniform vec3 uShiftOrange;
-      uniform vec3 uCursorLead;
-      uniform vec3 uCursorTrail;
-      uniform vec3 uCursorLeadNext;
-      uniform vec3 uCursorTrailNext;
-      uniform float uCursorWeight;
 
       out vec3 vColor;
       out float vSoftness;
@@ -2352,11 +2347,6 @@
       uniform float uPixelHeight;
       uniform vec3 uShiftGold;
       uniform vec3 uShiftOrange;
-      uniform vec3 uCursorLead;
-      uniform vec3 uCursorTrail;
-      uniform vec3 uCursorLeadNext;
-      uniform vec3 uCursorTrailNext;
-      uniform float uCursorWeight;
 
       out vec3 vColor;
       out float vSoftness;
@@ -2453,11 +2443,6 @@
       uniform float uPixelHeight;
       uniform vec3 uShiftGold;
       uniform vec3 uShiftOrange;
-      uniform vec3 uCursorLead;
-      uniform vec3 uCursorTrail;
-      uniform vec3 uCursorLeadNext;
-      uniform vec3 uCursorTrailNext;
-      uniform float uCursorWeight;
 
       out vec3 vColor;
       out float vSoftness;
@@ -2596,11 +2581,6 @@
       uniform float uPixelHeight;
       uniform vec3 uShiftGold;
       uniform vec3 uShiftOrange;
-      uniform vec3 uCursorLead;
-      uniform vec3 uCursorTrail;
-      uniform vec3 uCursorLeadNext;
-      uniform vec3 uCursorTrailNext;
-      uniform float uCursorWeight;
 
       out vec3 vColor;
       out float vSoftness;
@@ -2617,7 +2597,7 @@
         return vec3(rad * cos(th), py, rad * sin(th));
       }
 
-      vec3 evalButterflyCenter(vec4 o0, vec4 o1, float t, float isNext, out float rawSplash) {
+      vec3 evalButterflyCenter(vec4 o0, vec4 o1, float t, out float rawSplash) {
         vec3 originPt = vec3(0.0, 0.52, 0.0);
         vec3 pLoop = butterflyPath(o0, o1, t);
         float splashT0 = 9.45;
@@ -2630,28 +2610,9 @@
         float splashEased = 1.0 - invS * invS * invS * invS;
         float splashArc = sin(3.14159265 * rawSplash);
         vec3 radialDir = normalize(vec3(pLoop.x, (pLoop.y - originPt.y) * 0.88 + 0.22, pLoop.z) + vec3(0.0001, 0.0001, 0.0));
-        vec3 worldOrbit = mix(originPt, pLoop, splashEased)
-                        + radialDir * (0.72 * splashArc)
-                        + vec3(0.0, 0.30 * splashArc, 0.0);
-
-        float followMix = uCursorWeight * sstep(0.38, 0.96, rawSplash);
-        if (followMix <= 0.001) {
-          return worldOrbit;
-        }
-
-        // Staggered spring-anchor + swirling local halo around the cursor
-        float lagBias = fract(o0.z * 0.6180339 + o1.y * 0.37);
-        vec3 cLead = isNext > 0.5 ? uCursorLeadNext : uCursorLead;
-        vec3 cTrail = isNext > 0.5 ? uCursorTrailNext : uCursorTrail;
-        vec3 anchor = mix(cLead, cTrail, lagBias);
-
-        float swarmAng = o0.z * 2.0 + o0.y * 2.25 * t + 0.45 * sin(o1.w * t + o0.z);
-        float swarmRad = 0.22 + 0.58 * fract(o0.z * 1.73 + o1.x * 3.1);
-        float swarmY = 0.22 * sin(o1.w * 1.35 * t + o0.z * 2.1) + 0.16 * (fract(o0.z * 2.91) - 0.5);
-        float swarmZ = 0.24 * cos(o1.y * 1.20 * t + o0.z) * 0.6;
-        vec3 cursorTarget = anchor + vec3(swarmRad * cos(swarmAng), swarmY, swarmRad * sin(swarmAng) + swarmZ);
-
-        return mix(worldOrbit, cursorTarget, followMix);
+        return mix(originPt, pLoop, splashEased)
+             + radialDir * (0.72 * splashArc)
+             + vec3(0.0, 0.30 * splashArc, 0.0);
       }
 
       void main() {
@@ -2665,8 +2626,8 @@
 
         float rawSplash = 0.0;
         float dummySplash = 0.0;
-        vec3 pNow = evalButterflyCenter(aOrbit0, aOrbit1, uTime, 0.0, rawSplash);
-        vec3 pNext = evalButterflyCenter(aOrbit0, aOrbit1, uTime + 0.045, 1.0, dummySplash);
+        vec3 pNow = evalButterflyCenter(aOrbit0, aOrbit1, uTime, rawSplash);
+        vec3 pNext = evalButterflyCenter(aOrbit0, aOrbit1, uTime + 0.045, dummySplash);
         vec3 deltaFwd = pNext - pNow;
         if (dot(deltaFwd, deltaFwd) < 1e-8) {
           vec3 pLoop0 = butterflyPath(aOrbit0, aOrbit1, 9.45);
@@ -2690,8 +2651,8 @@
         }
 
         // Unfurl wings cleanly as all butterflies splash outward simultaneously from the single point
-        float sizeMul = mix(0.022, 1.0, sstep(0.0, 0.24, rawSplash));
-        float brMul = mix(0.010, 1.0, sstep(0.0, 0.30, rawSplash));
+        float sizeMul = mix(0.020, 1.0, sstep(0.0, 0.24, rawSplash));
+        float brMul = mix(0.004, 1.0, sstep(0.0, 0.30, rawSplash));
         loc *= sizeMul;
 
         // Subtle lift bobbing synced to wing downstroke
@@ -2719,13 +2680,13 @@
         vec3 col = mix(aCol, goldShiftCol, uPaletteShift * 0.72);
 
         float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.50, 1.45);
-        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 8.0 * uDofStrength * (uPixelHeight / 1920.0);
-        float ptSize = clamp(1.85 + coc * 1.85, 1.65, 16.0);
+        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 7.5 * uDofStrength * (uPixelHeight / 1920.0);
+        float ptSize = clamp(1.75 + coc * 1.75, 1.55, 15.0);
         gl_PointSize = ptSize;
 
-        float energyScale = (1.85 * 1.85) / (ptSize * ptSize);
-        vColor = col * aMeta.x * brMul * shimmer * uFlyFade * distAtten * mix(1.0, energyScale, sstep(2.2, 6.5, ptSize)) * 0.62;
-        vSoftness = sstep(2.2, 7.0, ptSize);
+        float energyScale = (1.75 * 1.75) / (ptSize * ptSize);
+        vColor = col * aMeta.x * brMul * shimmer * uFlyFade * distAtten * mix(1.0, energyScale, sstep(2.1, 6.2, ptSize)) * 0.56;
+        vSoftness = sstep(2.1, 6.8, ptSize);
       }
     `;
 
@@ -2979,16 +2940,6 @@
     let dragging = false;
     let lastX = 0, lastY = 0;
 
-    let cursorNdcX = 0.0;
-    let cursorNdcY = 0.0;
-    let cursorHasMoved = false;
-    let cursorTargetWeight = 0.0;
-    let cursorWeight = 0.0;
-    const cursorLead = [0.0, 0.52, 0.0];
-    const cursorTrail = [0.0, 0.52, 0.0];
-    const cursorVelLead = [0.0, 0.0, 0.0];
-    const cursorVelTrail = [0.0, 0.0, 0.0];
-
     glCanvas.addEventListener("pointerdown", (e) => {
       dragging = true;
       lastX = e.clientX;
@@ -2996,24 +2947,11 @@
     });
     window.addEventListener("pointerup", () => (dragging = false));
     window.addEventListener("pointermove", (e) => {
-      if (dragging) {
-        orbitAz -= (e.clientX - lastX) * 0.006;
-        orbitEl = Math.max(-0.55, Math.min(0.95, orbitEl + (e.clientY - lastY) * 0.006));
-        lastX = e.clientX;
-        lastY = e.clientY;
-        return;
-      }
-      if (e.target && e.target.closest && e.target.closest("#hud")) return;
-      cursorNdcX = Math.max(-1.0, Math.min(1.0, (e.clientX / Math.max(1, viewW)) * 2.0 - 1.0));
-      cursorNdcY = Math.max(-1.0, Math.min(1.0, 1.0 - (e.clientY / Math.max(1, viewH)) * 2.0));
-      cursorHasMoved = true;
-      cursorTargetWeight = 1.0;
-    });
-    document.addEventListener("mouseleave", () => {
-      cursorTargetWeight = 0.0;
-    });
-    window.addEventListener("blur", () => {
-      cursorTargetWeight = 0.0;
+      if (!dragging) return;
+      orbitAz -= (e.clientX - lastX) * 0.006;
+      orbitEl = Math.max(-0.55, Math.min(0.95, orbitEl + (e.clientY - lastY) * 0.006));
+      lastX = e.clientX;
+      lastY = e.clientY;
     });
     glCanvas.addEventListener("wheel", (e) => {
       orbitZoom = Math.max(0.45, Math.min(1.65, orbitZoom * (1.0 + e.deltaY * 0.0008)));
@@ -3178,39 +3116,6 @@
       const fovTan = Math.tan(((cam.fov * Math.PI) / 180.0) * 0.5);
       const aspect = viewW / Math.max(1, viewH);
 
-      const curTargetWorld = [
-        camPos[0] + camFwd[0] * cam.focusDist + camRight[0] * (cursorNdcX * aspect * cam.focusDist * fovTan) + camUp[0] * (cursorNdcY * cam.focusDist * fovTan),
-        camPos[1] + camFwd[1] * cam.focusDist + camRight[1] * (cursorNdcX * aspect * cam.focusDist * fovTan) + camUp[1] * (cursorNdcY * cam.focusDist * fovTan),
-        camPos[2] + camFwd[2] * cam.focusDist + camRight[2] * (cursorNdcX * aspect * cam.focusDist * fovTan) + camUp[2] * (cursorNdcY * cam.focusDist * fovTan),
-      ];
-      if (!cursorHasMoved) {
-        cursorLead[0] = curTargetWorld[0]; cursorLead[1] = curTargetWorld[1]; cursorLead[2] = curTargetWorld[2];
-        cursorTrail[0] = curTargetWorld[0]; cursorTrail[1] = curTargetWorld[1]; cursorTrail[2] = curTargetWorld[2];
-      }
-      const wRate = cursorTargetWeight > cursorWeight ? 2.6 : 1.15;
-      cursorWeight += (cursorTargetWeight - cursorWeight) * (1.0 - Math.exp(-wRate * dt));
-      const kLead = 1.0 - Math.exp(-5.4 * dt);
-      const kTrail = 1.0 - Math.exp(-2.1 * dt);
-      const invDt = dt > 1e-4 ? 1.0 / dt : 0.0;
-      for (let c = 0; c < 3; c++) {
-        const prevL = cursorLead[c];
-        const prevT = cursorTrail[c];
-        cursorLead[c] += (curTargetWorld[c] - prevL) * kLead;
-        cursorTrail[c] += (curTargetWorld[c] - prevT) * kTrail;
-        cursorVelLead[c] = (cursorLead[c] - prevL) * invDt;
-        cursorVelTrail[c] = (cursorTrail[c] - prevT) * invDt;
-      }
-      const cursorLeadNext = [
-        cursorLead[0] + cursorVelLead[0] * 0.045,
-        cursorLead[1] + cursorVelLead[1] * 0.045,
-        cursorLead[2] + cursorVelLead[2] * 0.045,
-      ];
-      const cursorTrailNext = [
-        cursorTrail[0] + cursorVelTrail[0] * 0.045,
-        cursorTrail[1] + cursorVelTrail[1] * 0.045,
-        cursorTrail[2] + cursorVelTrail[2] * 0.045,
-      ];
-
       const bloom = smootherstep(9.6, 13.2, t);
       let paletteShift = 0.0;
       if (t >= 17.8 && t <= 20.8) {
@@ -3295,11 +3200,6 @@
         gl.uniform1f(gl.getUniformLocation(progFly, "uPixelHeight"), glCanvas.height);
         gl.uniform3fv(gl.getUniformLocation(progFly, "uShiftGold"), PALETTE[10]);
         gl.uniform3fv(gl.getUniformLocation(progFly, "uShiftOrange"), PALETTE[11]);
-        gl.uniform3fv(gl.getUniformLocation(progFly, "uCursorLead"), cursorLead);
-        gl.uniform3fv(gl.getUniformLocation(progFly, "uCursorTrail"), cursorTrail);
-        gl.uniform3fv(gl.getUniformLocation(progFly, "uCursorLeadNext"), cursorLeadNext);
-        gl.uniform3fv(gl.getUniformLocation(progFly, "uCursorTrailNext"), cursorTrailNext);
-        gl.uniform1f(gl.getUniformLocation(progFly, "uCursorWeight"), cursorWeight);
         gl.bindVertexArray(vaoFly);
         gl.drawArrays(gl.POINTS, 0, geo.flyCount);
       }
