@@ -2181,37 +2181,52 @@
           + uCamRight * (ndcX * uAspect * uFocusDist * uFovTan)
           + uCamUp * (ndcY * uFocusDist * uFovTan);
 
-        // Radial + spiral wave lift-off
+        // Phase 1 (4.30 -> 5.45s): Code dissolves rapidly into sparks drawn into the butterfly swarm
         vec2 codeDelta = aCodePos - vec2(-0.04, 0.04);
         float radial = clamp(length(codeDelta) * 0.72, 0.0, 1.0);
         float spiralAngle = atan(codeDelta.y, codeDelta.x);
         float spiralWave = 0.5 + 0.5 * sin(spiralAngle * 2.0 - radial * 5.0);
 
-        float tStart = 4.65 + 0.78 * radial + 0.36 * spiralWave;
-        if (typeId > 3.5 && typeId < 4.5) tStart += 0.55;
-        else if (typeId < 2.5 || typeId > 4.5) tStart += 0.95;
-        float dur = 2.85 + delay * 1.05;
-        float rawU = clamp((uTime - tStart) / dur, 0.0, 1.0);
-        float eased = rawU * rawU * rawU * (rawU * (rawU * 6.0 - 15.0) + 10.0);
-
-        float burst = sin(3.14159265 * rawU);
-        float swirlAng = swirlDir * 4.2 * (1.0 - eased) * burst + 1.15 * burst * cos(radial * 4.0);
-        float ca = cos(swirlAng);
-        float sa = sin(swirlAng);
-
-        vec3 midPos = mix(codeWorld, targetPos, eased);
-        float floatWave = 0.28 * burst * (0.5 + 0.5 * sin(aCodePos.x * 5.5 + uTime * 2.4 + aMeta.y));
-        vec3 swirled = vec3(
-          midPos.x * ca - midPos.z * sa,
-          midPos.y + floatWave + 0.24 * burst * (0.3 + delay),
-          midPos.x * sa + midPos.z * ca
+        float rawCode = clamp((uTime - (4.30 + 0.35 * radial + 0.16 * spiralWave)) / 0.95, 0.0, 1.0);
+        float codeEase = sstep(0.0, 1.0, rawCode);
+        float codeSwirl = swirlDir * 2.6 * codeEase;
+        float cCa = cos(codeSwirl);
+        float cSa = sin(codeSwirl);
+        vec3 centerSeed = vec3(0.0, 0.16, 0.0) + targetPos * 0.25;
+        vec3 codeMid = mix(codeWorld, centerSeed, codeEase);
+        float codeBurst = sin(3.14159265 * rawCode);
+        vec3 codeSwirlPos = vec3(
+          codeMid.x * cCa - codeMid.z * cSa,
+          codeMid.y + 0.16 * codeBurst,
+          codeMid.x * cSa + codeMid.z * cCa
         );
-        float settleMix = sstep(0.0, 0.92, eased);
-        vec3 worldPos = mix(swirled, targetPos, settleMix);
+        float codeAlpha = (1.0 - sstep(0.45, 1.0, rawCode)) * uCodeParticlesVis;
 
-        // Multi-stage Colour Shift DURING transition:
-        // Electric Cyan/Ice -> Radiant Violet/Magenta -> Molten Gold/Amber -> Final Bouquet Colors!
-        float huePhase = fract(0.55 + rawU * 0.95 + spiralWave * 0.35 + radial * 0.22);
+        // Phase 2 (4.78 -> 9.45s): Bottom-to-top butterfly-woven assembly (cone -> bow -> rose crown)
+        float hFrac = clamp((targetPos.y + 1.48) / 2.68, 0.0, 1.0);
+        float angFrac = atan(targetPos.z, targetPos.x);
+        float tBuild = 4.78 + hFrac * 2.75 + delay * 0.42 + 0.26 * sin(angFrac + hFrac * 8.0);
+        float buildRaw = clamp((uTime - tBuild) / 1.45, 0.0, 1.0);
+        float buildEase = sstep(0.0, 1.0, buildRaw);
+        float weaveBurst = sin(3.14159265 * buildRaw);
+        float weaveAng = swirlDir * 3.6 * (1.0 - buildEase);
+        float wCa = cos(weaveAng);
+        float wSa = sin(weaveAng);
+        vec3 outerOrigin = vec3(targetPos.x * 1.38, targetPos.y - 0.12 + 0.20 * weaveBurst, targetPos.z * 1.38);
+        vec3 rotOrigin = vec3(
+          outerOrigin.x * wCa - outerOrigin.z * wSa,
+          outerOrigin.y,
+          outerOrigin.x * wSa + outerOrigin.z * wCa
+        );
+        vec3 weavePos = mix(rotOrigin, targetPos, buildEase);
+        float buildAlpha = sstep(0.0, 0.26, buildRaw);
+
+        float handoff = sstep(0.0, 0.30, buildRaw);
+        vec3 worldPos = mix(codeSwirlPos, weavePos, handoff);
+
+        // Luminous colour shift shed by the butterflies while building the bouquet
+        float activePhase = buildRaw > 0.001 ? buildRaw : rawCode;
+        float huePhase = fract(0.55 + activePhase * 0.95 + spiralWave * 0.35 + radial * 0.22);
         vec3 colCyan   = vec3(0.28, 0.85, 1.00);
         vec3 colViolet = vec3(0.75, 0.22, 1.00);
         vec3 colGold   = uShiftGold * 1.15;
@@ -2224,9 +2239,10 @@
         else if (huePhase < 0.75) transSpectrum = mix(colRose, colOrange, (huePhase - 0.50) * 4.0);
         else transSpectrum = mix(colOrange, colGold, (huePhase - 0.75) * 4.0);
 
-        float transMix = clamp(burst * 1.15 + uTransShift * 0.45 * (1.0 - eased), 0.0, 1.0);
-        vec3 codeGlow = mix(aCodeCol, transSpectrum, transMix) * (1.08 + 1.25 * burst) * uCodeParticlesVis;
-        vec3 finalCol = mix(codeGlow, targetCol, sstep(0.22, 0.92, eased));
+        float transMix = clamp(codeBurst * 1.15 + uTransShift * 0.40 * (1.0 - codeEase), 0.0, 1.0);
+        vec3 codeGlow = mix(aCodeCol, transSpectrum, transMix) * (1.05 + 1.15 * codeBurst) * codeAlpha;
+        vec3 weaveGlow = mix(transSpectrum * 1.20, targetCol, sstep(0.18, 0.88, buildEase)) * (1.0 + 0.95 * weaveBurst) * buildAlpha;
+        vec3 finalCol = mix(codeGlow, weaveGlow, handoff);
 
         vec3 rel = worldPos - uCamPos;
         float cx = dot(rel, uCamRight);
@@ -2247,7 +2263,7 @@
 
         float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.45, 1.45);
         float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 9.0 * uDofStrength * (uPixelHeight / 1920.0);
-        float ptSize = clamp(2.1 + coc * 2.1 + 0.85 * burst, 1.8, 22.0);
+        float ptSize = clamp(2.1 + coc * 2.1 + 0.85 * mix(codeBurst, weaveBurst, handoff), 1.8, 22.0);
         gl_PointSize = ptSize;
 
         float energyScale = (2.1 * 2.1) / (ptSize * ptSize);
@@ -2597,22 +2613,43 @@
         return vec3(rad * cos(th), py, rad * sin(th));
       }
 
-      vec3 evalButterflyCenter(vec4 o0, vec4 o1, float t, out float rawSplash) {
-        vec3 originPt = vec3(0.0, 0.52, 0.0);
+      vec3 builderPath(vec4 o0, vec4 o1, float t) {
+        float bProg = clamp((t - 4.45) / 5.00, 0.0, 1.0);
+        float tierHash = fract(o0.z * 0.6180339 + o0.x * 0.37);
+        float bWave = sstep(tierHash * 0.22, tierHash * 0.22 + 0.74, bProg);
+
+        float minY = mix(-1.42, -0.30, smoothstep(0.30, 0.85, tierHash));
+        float maxY = mix(0.38, 1.18, tierHash);
+        float buildY = mix(minY, maxY, bWave) + 0.13 * sin(o1.w * 2.8 * t + o0.z * 3.0);
+
+        float coneFrac = clamp((buildY + 1.45) / 1.85, 0.0, 1.0);
+        float silhouetteR = mix(0.24, 0.88, pow(coneFrac, 0.80)) + 0.18 * sin(o1.y * 2.4 * t + o0.z);
+        float dirSign = o0.y >= 0.0 ? 1.0 : -1.0;
+        float buildAng = o0.z * 2.0 + dirSign * (2.6 + 1.2 * tierHash) * t + 0.58 * sin(o1.w * t);
+        return vec3(silhouetteR * cos(buildAng), buildY, silhouetteR * sin(buildAng));
+      }
+
+      vec3 evalButterflyCenter(vec4 o0, vec4 o1, float t, out float rawLaunch) {
+        vec3 originPt = vec3(0.0, 0.16, 0.0);
+        vec3 pBuild = builderPath(o0, o1, t);
         vec3 pLoop = butterflyPath(o0, o1, t);
-        float splashT0 = 9.45;
-        float splashDur = 2.25;
-        rawSplash = clamp((t - splashT0) / splashDur, 0.0, 1.0);
-        if (rawSplash <= 0.0) {
+
+        rawLaunch = clamp((t - 4.35) / 0.85, 0.0, 1.0);
+        if (rawLaunch <= 0.0) {
           return originPt;
         }
-        float invS = 1.0 - rawSplash;
-        float splashEased = 1.0 - invS * invS * invS * invS;
-        float splashArc = sin(3.14159265 * rawSplash);
-        vec3 radialDir = normalize(vec3(pLoop.x, (pLoop.y - originPt.y) * 0.88 + 0.22, pLoop.z) + vec3(0.0001, 0.0001, 0.0));
-        return mix(originPt, pLoop, splashEased)
-             + radialDir * (0.72 * splashArc)
-             + vec3(0.0, 0.30 * splashArc, 0.0);
+        float invL = 1.0 - rawLaunch;
+        float launchEase = 1.0 - invL * invL * invL * invL;
+        float launchArc = sin(3.14159265 * rawLaunch);
+        vec3 lDir = normalize(vec3(pBuild.x, pBuild.y - originPt.y, pBuild.z) + vec3(0.0001, 0.0001, 0.0));
+        vec3 pEmerge = mix(originPt, pBuild, launchEase) + lDir * (0.35 * launchArc);
+
+        // Once bouquet is built (~9.30s), butterflies fan outward into wide looping orbits
+        float expandRaw = clamp((t - 9.30) / 2.35, 0.0, 1.0);
+        float expandU = sstep(0.0, 1.0, expandRaw);
+        float expandArc = sin(3.14159265 * expandRaw);
+        vec3 expDir = normalize(vec3(pLoop.x, (pLoop.y - 0.45) * 0.8 + 0.15, pLoop.z) + vec3(0.0001, 0.0001, 0.0));
+        return mix(pEmerge, pLoop, expandU) + expDir * (0.42 * expandArc);
       }
 
       void main() {
@@ -2624,14 +2661,14 @@
           return;
         }
 
-        float rawSplash = 0.0;
-        float dummySplash = 0.0;
-        vec3 pNow = evalButterflyCenter(aOrbit0, aOrbit1, uTime, rawSplash);
-        vec3 pNext = evalButterflyCenter(aOrbit0, aOrbit1, uTime + 0.045, dummySplash);
+        float rawLaunch = 0.0;
+        float dummyLaunch = 0.0;
+        vec3 pNow = evalButterflyCenter(aOrbit0, aOrbit1, uTime, rawLaunch);
+        vec3 pNext = evalButterflyCenter(aOrbit0, aOrbit1, uTime + 0.045, dummyLaunch);
         vec3 deltaFwd = pNext - pNow;
         if (dot(deltaFwd, deltaFwd) < 1e-8) {
-          vec3 pLoop0 = butterflyPath(aOrbit0, aOrbit1, 9.45);
-          deltaFwd = pLoop0 - vec3(0.0, 0.52, 0.0);
+          vec3 pB0 = builderPath(aOrbit0, aOrbit1, 4.45);
+          deltaFwd = pB0 - vec3(0.0, 0.16, 0.0);
         }
         vec3 fwd = normalize(deltaFwd);
         vec3 upRef = abs(fwd.y) > 0.92 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
@@ -2650,9 +2687,9 @@
           loc.y = xAbs * sw + loc.y * cw;
         }
 
-        // Unfurl wings cleanly as all butterflies splash outward simultaneously from the single point
-        float sizeMul = mix(0.020, 1.0, sstep(0.0, 0.24, rawSplash));
-        float brMul = mix(0.004, 1.0, sstep(0.0, 0.30, rawSplash));
+        // Unfurl all 56 butterflies right as code dissolves so they weave the bouquet
+        float sizeMul = mix(0.020, 1.0, sstep(0.0, 0.28, rawLaunch));
+        float brMul = mix(0.004, 1.0, sstep(0.0, 0.34, rawLaunch));
         loc *= sizeMul;
 
         // Subtle lift bobbing synced to wing downstroke
@@ -3182,8 +3219,8 @@
         gl.drawArrays(gl.POINTS, 0, geo.snowCount);
       }
 
-      // Gather butterflies at a single luminous point as code transition finishes, then splash out all at once at 9.45s
-      const flyFade = smoothstep(9.18, 9.44, t);
+      // Swarm of 56 butterflies emerges right after the Python IDE ends (4.35s) to weave the bouquet!
+      const flyFade = smoothstep(4.25, 4.62, t);
       if (flyFade > 0.002) {
         gl.useProgram(progFly);
         gl.uniform1f(gl.getUniformLocation(progFly, "uTime"), t);
