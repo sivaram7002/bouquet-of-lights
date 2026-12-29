@@ -3326,6 +3326,9 @@
       active: false,
       lastSeenMs: 0,
       targetAz: 0.0,
+      openAz: 0.0,
+      grabAz: 0.0,
+      lastClosedPalmX: null,
       targetEl: 0.0,
       targetZoom: 1.0,
       targetBloom: 1.0,
@@ -3429,11 +3432,9 @@
       handState.active = true;
       handState.lastSeenMs = nowMs;
 
-      // 1) Hand move -> 3D Orbit & Tilt
-      handState.targetAz = (palmX - 0.5) * 4.4;
-      handState.targetEl = Math.max(-0.48, Math.min(0.95, (0.5 - palmY) * 1.8));
+      // 1) Hand elevation + 2) Close hand -> Splash + 360+ azimuthal grab orbit; Open hand -> Redo & look-around
+      handState.targetEl = Math.max(-0.48, Math.min(1.15, (0.5 - palmY) * 2.1));
 
-      // 2) Close hand -> Splash entire bouquet outward; Open hand -> Redo / re-assemble & bloom
       const fIdx = fingerRatios(lm, 8, 6, wrist, palmSize);
       const fMid = fingerRatios(lm, 12, 10, wrist, palmSize);
       const fRng = fingerRatios(lm, 16, 14, wrist, palmSize);
@@ -3445,13 +3446,33 @@
         handState.targetSplash = 1.0;
         handState.targetBloom = 0.12;
         handState.targetZoom = 1.0;
+        if (handState.lastClosedPalmX !== null) {
+          const dxClosed = palmX - handState.lastClosedPalmX;
+          if (Math.abs(dxClosed) < 0.25) {
+            handState.grabAz += dxClosed * 10.5;
+          }
+        }
+        handState.lastClosedPalmX = palmX;
       } else if (openness > 0.56) {
         handState.isClosedFist = false;
+        handState.lastClosedPalmX = null;
         handState.targetSplash = 0.0;
         handState.targetBloom = Math.max(0.0, Math.min(1.0, (openness - 0.25) / 0.75));
+        handState.openAz = (palmX - 0.5) * 4.8;
       } else if (!handState.isClosedFist) {
+        handState.lastClosedPalmX = null;
         handState.targetBloom = Math.max(0.0, Math.min(1.0, (openness - 0.25) / 0.75));
+        handState.openAz = (palmX - 0.5) * 4.8;
+      } else {
+        if (handState.lastClosedPalmX !== null) {
+          const dxClosed = palmX - handState.lastClosedPalmX;
+          if (Math.abs(dxClosed) < 0.25) {
+            handState.grabAz += dxClosed * 10.5;
+          }
+        }
+        handState.lastClosedPalmX = palmX;
       }
+      handState.targetAz = handState.openAz + handState.grabAz;
 
       const isPeace = fIdx.up && fMid.up && fRng.curled && fPnk.curled;
 
@@ -3547,12 +3568,15 @@
 
       if (!handState.active && nowMs - handState.lastSeenMs > 600) {
         const decayK = 1.0 - Math.exp(-1.1 * dt);
-        handState.targetAz += (0.0 - handState.targetAz) * decayK;
+        handState.openAz += (0.0 - handState.openAz) * decayK;
+        handState.grabAz += (0.0 - handState.grabAz) * decayK;
+        handState.targetAz = handState.openAz + handState.grabAz;
         handState.targetEl += (0.0 - handState.targetEl) * decayK;
         handState.targetZoom += (1.0 - handState.targetZoom) * decayK;
         handState.bloomMix += (0.0 - handState.bloomMix) * (1.0 - Math.exp(-1.4 * dt));
         handState.twoHandAnchorSpan = null;
         handState.twoHandZoomLocked = false;
+        handState.lastClosedPalmX = null;
         if (nowMs - handState.lastSeenMs > 1800) {
           handState.isClosedFist = false;
           handState.targetSplash = 0.0;
@@ -3561,7 +3585,7 @@
         handState.bloomMix += (1.0 - handState.bloomMix) * (1.0 - Math.exp(-5.0 * dt));
       }
 
-      const smoothK = 1.0 - Math.exp(-6.5 * dt);
+      const smoothK = 1.0 - Math.exp(-8.5 * dt);
       handState.az += (handState.targetAz - handState.az) * smoothK;
       handState.el += (handState.targetEl - handState.el) * smoothK;
       handState.zoom += (handState.targetZoom - handState.zoom) * smoothK;
@@ -3610,6 +3634,9 @@
         orbitEl = 0.0;
         targetOrbitZoom = 1.0;
         orbitZoom = 1.0;
+        handState.openAz = 0.0;
+        handState.grabAz = 0.0;
+        handState.targetAz = 0.0;
         handState.targetZoom = 1.0;
         handState.twoHandZoomLocked = false;
       }
@@ -3679,6 +3706,9 @@
       orbitEl = 0.0;
       targetOrbitZoom = 1.0;
       orbitZoom = 1.0;
+      handState.openAz = 0.0;
+      handState.grabAz = 0.0;
+      handState.targetAz = 0.0;
       handState.targetZoom = 1.0;
       handState.twoHandZoomLocked = false;
       requestExclusiveFullscreen();
