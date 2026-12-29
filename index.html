@@ -2097,6 +2097,8 @@
       uniform float uCodeParticlesVis;
       uniform float uPaletteShift;
       uniform float uTransShift;
+      uniform float uSplash;
+      uniform float uSplashAge;
       uniform vec3 uCamPos;
       uniform vec3 uCamRight;
       uniform vec3 uCamUp;
@@ -2328,6 +2330,41 @@
         vec3 weaveGlow = mix(transSpectrum * 1.20, targetCol, sstep(0.18, 0.88, buildEase)) * (1.0 + 0.95 * weaveBurst) * buildAlpha;
         vec3 finalCol = mix(codeGlow, weaveGlow, handoff);
 
+        float splashFlash = 0.0;
+        float splashExtend = 0.0;
+        if (uSplash > 0.001) {
+          float splashLag = clamp((1.0 - hFrac) * 0.16 + delay * 0.16, 0.0, 0.32);
+          float sp = clamp((uSplash - splashLag) / (1.0 - splashLag), 0.0, 1.0);
+          float spEase = sstep(0.0, 1.0, sp);
+          splashExtend = spEase;
+          splashFlash = sin(3.14159265 * sp);
+
+          vec3 splashCtr = vec3(0.0, -0.08, 0.0);
+          vec3 radialVec = worldPos - splashCtr;
+          vec3 splashDir = normalize(radialVec + aNormal * 0.32 + vec3(0.0001, 0.12, 0.0001));
+          float rndHash = fract(sin(aMeta.y * 12.9898 + delay * 78.233) * 43758.5453);
+          float burstR = spEase * (1.25 + 2.15 * rndHash);
+          vec3 splPos = worldPos + splashDir * burstR;
+          splPos.y += 0.42 * splashFlash + (rndHash - 0.35) * 0.95 * spEase;
+
+          float spAng = swirlDir * (2.2 + 1.5 * delay) * spEase;
+          float scA = cos(spAng);
+          float ssA = sin(spAng);
+          vec3 drift = vec3(
+            sin(uSplashAge * 1.15 + aMeta.y),
+            cos(uSplashAge * 0.90 + delay * 6.28) * 0.60,
+            cos(uSplashAge * 1.05 + aMeta.z)
+          ) * (0.26 * spEase);
+          worldPos = vec3(
+            splPos.x * scA - splPos.z * ssA,
+            splPos.y,
+            splPos.x * ssA + splPos.z * scA
+          ) + drift;
+
+          vec3 splashTint = mix(transSpectrum * 1.30, vec3(1.0, 0.94, 0.84), 0.35);
+          finalCol = mix(finalCol, splashTint, 0.52 * splashFlash) * (1.0 + 0.85 * splashFlash);
+        }
+
         vec3 rel = worldPos - uCamPos;
         float cx = dot(rel, uCamRight);
         float cy = dot(rel, uCamUp);
@@ -2347,7 +2384,7 @@
 
         float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.45, 1.45);
         float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 9.0 * uDofStrength * (uPixelHeight / 1920.0);
-        float ptSize = clamp(2.1 + coc * 2.1 + 0.85 * mix(codeBurst, weaveBurst, handoff), 1.8, 22.0);
+        float ptSize = clamp(2.1 + coc * 2.1 + 0.85 * mix(codeBurst, weaveBurst, handoff) + 1.45 * splashFlash + 0.55 * splashExtend, 1.8, 22.0);
         gl_PointSize = ptSize;
 
         float energyScale = (2.1 * 2.1) / (ptSize * ptSize);
@@ -2670,6 +2707,7 @@
       uniform float uTime;
       uniform float uFlyFade;
       uniform float uPaletteShift;
+      uniform float uSplash;
       uniform vec3 uCamPos;
       uniform vec3 uCamRight;
       uniform vec3 uCamUp;
@@ -2749,6 +2787,11 @@
         float dummyLaunch = 0.0;
         vec3 pNow = evalButterflyCenter(aOrbit0, aOrbit1, uTime, rawLaunch);
         vec3 pNext = evalButterflyCenter(aOrbit0, aOrbit1, uTime + 0.045, dummyLaunch);
+        if (uSplash > 0.001) {
+          vec3 sDirNow = normalize(vec3(pNow.x, pNow.y - 0.1, pNow.z) + vec3(0.001));
+          pNow += sDirNow * (0.85 * uSplash);
+          pNext += sDirNow * (0.85 * uSplash);
+        }
         vec3 deltaFwd = pNext - pNow;
         if (dot(deltaFwd, deltaFwd) < 1e-8) {
           vec3 pB0 = builderPath(aOrbit0, aOrbit1, 4.45);
@@ -2795,7 +2838,7 @@
         float syNdc = cy / (cz * uFovTan);
         gl_Position = vec4(sxNdc, syNdc, clamp((cz - 0.35) / 25.0, 0.0, 1.0) * 2.0 - 1.0, 1.0);
 
-        float shimmer = 0.84 + 0.28 * sin(uTime * 3.8 + aOrbit0.z + aLocal.z * 18.0);
+        float shimmer = (0.84 + 0.28 * sin(uTime * 3.8 + aOrbit0.z + aLocal.z * 18.0)) * (1.0 + 0.35 * sin(3.14159265 * uSplash));
         float hMix = 0.5 + 0.5 * sin(uTime * 2.4 + aOrbit0.z * 2.0);
         vec3 goldShiftCol = mix(uShiftGold, uShiftOrange, hMix);
         vec3 col = mix(aCol, goldShiftCol, uPaletteShift * 0.72);
@@ -3284,6 +3327,10 @@
       zoom: 1.0,
       bloomMix: 0.0,
       bloomVal: 1.0,
+      isClosedFist: false,
+      targetSplash: 0.0,
+      splash: 0.0,
+      splashAge: 0.0,
       lastTwistAngle: null,
       lastPalmX: null,
       lastMotionMs: 0,
@@ -3376,17 +3423,28 @@
       handState.targetAz = (palmX - 0.5) * 4.4;
       handState.targetEl = Math.max(-0.48, Math.min(0.95, (0.5 - palmY) * 1.8));
 
-      // 2) Open palm vs closed fist -> Bloom / close roses dynamically
+      // 2) Close hand -> Splash entire bouquet outward; Open hand -> Redo / re-assemble & bloom
       const fIdx = fingerRatios(lm, 8, 6, wrist, palmSize);
       const fMid = fingerRatios(lm, 12, 10, wrist, palmSize);
       const fRng = fingerRatios(lm, 16, 14, wrist, palmSize);
       const fPnk = fingerRatios(lm, 20, 18, wrist, palmSize);
       const avgExt = (fIdx.tipDist + fMid.tipDist + fRng.tipDist + fPnk.tipDist) * 0.25;
       const openness = Math.max(0.0, Math.min(1.0, (avgExt - 1.08) / 0.78));
-      handState.targetBloom = openness;
+      if (openness < 0.28 && simTime >= 5.0) {
+        handState.isClosedFist = true;
+        handState.targetSplash = 1.0;
+        handState.targetBloom = 0.12;
+        handState.targetZoom = 1.0;
+      } else if (openness > 0.56) {
+        handState.isClosedFist = false;
+        handState.targetSplash = 0.0;
+        handState.targetBloom = Math.max(0.0, Math.min(1.0, (openness - 0.25) / 0.75));
+      } else if (!handState.isClosedFist) {
+        handState.targetBloom = Math.max(0.0, Math.min(1.0, (openness - 0.25) / 0.75));
+      }
 
-      // 3) Thumb-index pinch -> Zoom in/out (gated away from tight closed fist)
-      if (!fMid.curled || !fRng.curled) {
+      // 3) Thumb-index pinch -> Zoom in/out (gated away from closed fist splash)
+      if (!handState.isClosedFist && (!fMid.curled || !fRng.curled)) {
         const pinchNorm = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
         const zoomU = Math.max(0.0, Math.min(1.0, (pinchNorm - 0.22) / 0.83));
         handState.targetZoom = 0.52 + zoomU * 0.96;
@@ -3454,6 +3512,10 @@
         handState.targetEl += (0.0 - handState.targetEl) * decayK;
         handState.targetZoom += (1.0 - handState.targetZoom) * decayK;
         handState.bloomMix += (0.0 - handState.bloomMix) * (1.0 - Math.exp(-1.4 * dt));
+        if (nowMs - handState.lastSeenMs > 1800) {
+          handState.isClosedFist = false;
+          handState.targetSplash = 0.0;
+        }
       } else if (handState.active) {
         handState.bloomMix += (1.0 - handState.bloomMix) * (1.0 - Math.exp(-5.0 * dt));
       }
@@ -3462,7 +3524,18 @@
       handState.az += (handState.targetAz - handState.az) * smoothK;
       handState.el += (handState.targetEl - handState.el) * smoothK;
       handState.zoom += (handState.targetZoom - handState.zoom) * smoothK;
-      handState.bloomVal += (handState.targetBloom - handState.bloomVal) * (1.0 - Math.exp(-7.5 * dt));
+      handState.bloomVal += (handState.targetBloom - handState.bloomVal) * (1.0 - Math.exp(-4.2 * dt));
+
+      const spK = handState.targetSplash > handState.splash
+        ? (1.0 - Math.exp(-7.8 * dt))
+        : (1.0 - Math.exp(-3.1 * dt));
+      handState.splash += (handState.targetSplash - handState.splash) * spK;
+      if (handState.splash > 0.002) {
+        handState.splashAge += dt;
+      } else {
+        handState.splash = 0.0;
+        handState.splashAge = 0.0;
+      }
     }
 
     ensureCameraAndModel();
@@ -3662,6 +3735,8 @@
         gl.uniform1f(gl.getUniformLocation(progBouquet, "uCodeParticlesVis"), codeParticlesVis);
         gl.uniform1f(gl.getUniformLocation(progBouquet, "uPaletteShift"), paletteShift);
         gl.uniform1f(gl.getUniformLocation(progBouquet, "uTransShift"), transShift);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uSplash"), handState.splash);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uSplashAge"), handState.splashAge);
         gl.uniform3fv(gl.getUniformLocation(progBouquet, "uCamPos"), camPos);
         gl.uniform3fv(gl.getUniformLocation(progBouquet, "uCamRight"), camRight);
         gl.uniform3fv(gl.getUniformLocation(progBouquet, "uCamUp"), camUp);
@@ -3706,6 +3781,7 @@
         gl.uniform1f(gl.getUniformLocation(progFly, "uTime"), t);
         gl.uniform1f(gl.getUniformLocation(progFly, "uFlyFade"), flyFade);
         gl.uniform1f(gl.getUniformLocation(progFly, "uPaletteShift"), paletteShift);
+        gl.uniform1f(gl.getUniformLocation(progFly, "uSplash"), handState.splash);
         gl.uniform3fv(gl.getUniformLocation(progFly, "uCamPos"), camPos);
         gl.uniform3fv(gl.getUniformLocation(progFly, "uCamRight"), camRight);
         gl.uniform3fv(gl.getUniformLocation(progFly, "uCamUp"), camUp);
