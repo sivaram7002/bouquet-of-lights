@@ -1,0 +1,6 @@
+.vercel
+__pycache__/
+*.py[cod]
+*.mp4
+.DS_Store
+Thumbs.db

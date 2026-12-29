@@ -1,0 +1,3010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bouquet of Lights — A Flower Which Never Fades Out</title>
+  <style>
+    :root {
+      --bg-maroon: #260512;
+      --bg-black: #030104;
+      --accent-pink: #ff4d88;
+      --accent-cream: #ffe8c8;
+      --accent-gold: #ffc777;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      color: #ffe8c8;
+      font-family: 'Georgia', 'Palatino Linotype', 'Times New Roman', serif;
+      user-select: none;
+    }
+
+    #glCanvas,
+    #codeCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #glCanvas {
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #glCanvas:active {
+      cursor: grabbing;
+    }
+
+    #codeCanvas {
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #titleOverlay {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(32px, 4.8vh, 56px);
+      transform: translateX(-50%);
+      z-index: 3;
+      pointer-events: none;
+      text-align: center;
+      opacity: 0;
+      width: min(92vw, 760px);
+    }
+
+    #titleOverlay .ornament {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 0 auto 10px auto;
+      opacity: 0.9;
+    }
+
+    #titleOverlay .hairline {
+      width: clamp(64px, 12vw, 130px);
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 232, 200, 0.78), transparent);
+      box-shadow: 0 0 12px rgba(255, 199, 119, 0.55);
+    }
+
+    #titleOverlay .spark {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #ffc777;
+      box-shadow: 0 0 10px #ffc777, 0 0 22px #ff4d88;
+    }
+
+    #titleOverlay h1 {
+      font-family: 'Georgia', 'Palatino Linotype', serif;
+      font-weight: 400;
+      font-size: clamp(28px, 4.0vw, 54px);
+      letter-spacing: 0.04em;
+      color: #fff5ea;
+      text-shadow:
+        0 0 14px rgba(255, 199, 119, 0.72),
+        0 0 34px rgba(255, 77, 136, 0.55),
+        0 0 64px rgba(255, 77, 136, 0.28);
+      white-space: nowrap;
+      margin-bottom: 8px;
+    }
+
+    #titleOverlay .quote {
+      font-family: 'Georgia', 'Palatino Linotype', serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(14px, 1.75vw, 20px);
+      line-height: 1.5;
+      letter-spacing: 0.025em;
+      color: rgba(255, 232, 200, 0.94);
+      text-shadow:
+        0 0 12px rgba(255, 77, 136, 0.55),
+        0 0 26px rgba(255, 199, 119, 0.35);
+      opacity: 0;
+    }
+
+    #titleOverlay .quote-sub {
+      display: block;
+      margin-top: 2px;
+      font-size: clamp(12px, 1.35vw, 15.5px);
+      color: rgba(255, 199, 119, 0.88);
+      letter-spacing: 0.06em;
+    }
+
+    #hud {
+      position: fixed;
+      top: 44px;
+      right: 18px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(12, 4, 8, 0.70);
+      border: 1px solid rgba(255, 199, 119, 0.24);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-family: 'Consolas', 'Cascadia Code', monospace;
+      font-size: 12px;
+      color: rgba(255, 232, 200, 0.85);
+      opacity: 0.78;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud:hover {
+      opacity: 1;
+    }
+
+    #hud button {
+      appearance: none;
+      border: 1px solid rgba(255, 77, 136, 0.38);
+      background: rgba(255, 77, 136, 0.14);
+      color: #ffe8c8;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+
+    #hud button:hover {
+      background: rgba(255, 77, 136, 0.32);
+      border-color: rgba(255, 199, 119, 0.65);
+      transform: translateY(-1px);
+    }
+
+    #hud .stage-label {
+      padding: 0 6px;
+      color: #ffc777;
+      min-width: 118px;
+      text-align: center;
+    }
+
+    #hud .palette-divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 232, 200, 0.20);
+      margin: 0 2px;
+    }
+
+    #hud .swatch {
+      width: 15px;
+      height: 15px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+      flex-shrink: 0;
+    }
+
+    #hud .swatch.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 232, 200, 0.9);
+      transform: scale(1.15);
+    }
+
+    #hint {
+      position: fixed;
+      left: 18px;
+      bottom: 10px;
+      z-index: 10;
+      font-family: 'Consolas', 'Cascadia Code', monospace;
+      font-size: 10.5px;
+      color: rgba(255, 232, 200, 0.42);
+      opacity: 0;
+      pointer-events: none;
+      letter-spacing: 0.03em;
+      transition: opacity 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+  <canvas id="codeCanvas"></canvas>
+
+  <div id="titleOverlay">
+    <div class="ornament">
+      <div class="hairline"></div>
+      <div class="spark"></div>
+      <div class="hairline"></div>
+    </div>
+    <h1>Bouquet of Lights</h1>
+    <p class="quote" id="quoteEl">
+      &ldquo;A flower which never fades out &mdash; woven in light, forever in bloom.&rdquo;
+      <span class="quote-sub">Written in math &amp; stardust, for you</span>
+    </p>
+  </div>
+
+  <div id="hud">
+    <span class="stage-label" id="stageLabel">01 / Python IDE</span>
+    <button id="btnReplay" title="Replay from Python code">Replay</button>
+    <button id="btnPlayPause" title="Pause / Resume">Pause</button>
+    <button id="btnGoldDna" title="Jump to Golden DNA Swirl">Gold DNA</button>
+    <button id="btnSkip" title="Jump to Bouquet">Bouquet</button>
+    <span class="palette-divider"></span>
+    <div id="paletteSwatches" style="display:flex;align-items:center;gap:6px;" title="Choose Colour Template"></div>
+  </div>
+
+  <div id="hint">Drag to orbit &middot; Scroll to zoom &middot; Double-click to reset camera</div>
+
+  <script>
+    // =========================================================================
+    // EDIT ALL SCENE COLOURS IN THIS SINGLE LIST (12 hex entries):
+    //   [0] Rose Pink          (#ff4d88)   [6]  Fairy Lights          (#ffd57a)
+    //   [1] Rose Cream         (#ffe8c8)   [7]  Snowflakes & Sparkles (#f0f7ff)
+    //   [2] Gold Leaves        (#ffc777)   [8]  Background Maroon     (#260512)
+    //   [3] Wrap Deep Pink     (#c22e68)   [9]  Background Black      (#030104)
+    //   [4] White Ribbon       (#ffffff)   [10] Shift Palette Gold    (#ffb338)
+    //   [5] Tiny Blossoms      (#ffd9eb)   [11] Shift Palette Orange  (#ff5c1a)
+    // =========================================================================
+    const COLORS = ["#ff4d88", "#ffe8c8", "#ffc777", "#c22e68", "#ffffff", "#ffd9eb", "#ffd57a", "#f0f7ff", "#260512", "#030104", "#ffb338", "#ff5c1a"];
+
+    const COLOR_TEMPLATES = [
+      { name: "Rose & Cream",      colors: COLORS },
+      { name: "Sapphire Frost",    colors: ["#4da6ff", "#e8f6ff", "#9ee8ff", "#1c4d9c", "#ffffff", "#cde9ff", "#ffe396", "#f2fbff", "#071734", "#010308", "#4df0c8", "#3894ff"] },
+      { name: "Royal Lavender",    colors: ["#b566ff", "#f5e3ff", "#ffd48a", "#6e2299", "#ffffff", "#e8ceff", "#ffe096", "#f7f0ff", "#1b072c", "#030105", "#ff77b7", "#ffb84d"] },
+      { name: "Emerald Enchanted", colors: ["#2ee69d", "#e8fff5", "#ffd26b", "#0f7a55", "#ffffff", "#bdffe4", "#ffd97d", "#f0fff8", "#042218", "#010503", "#ffbe3b", "#ff6e30"] },
+      { name: "Sunset Crimson",    colors: ["#ff6a33", "#fff0cf", "#ffd257", "#9e1c3c", "#ffffff", "#ffd4bd", "#ffe07d", "#fff6ed", "#2b0709", "#040102", "#ff3b8d", "#ff9e2c"] },
+    ];
+
+    const GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
+    const SEED = 20261228;
+
+    function createRng(seed) {
+      let a = seed >>> 0;
+      return function rng() {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296.0;
+      };
+    }
+
+    function randn(rng) {
+      const u1 = Math.max(1e-7, rng());
+      const u2 = rng();
+      return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+    }
+
+    function hexToLinear(hex) {
+      const s = hex.trim().replace(/^#/, "");
+      const r = parseInt(s.slice(0, 2), 16) / 255.0;
+      const g = parseInt(s.slice(2, 4), 16) / 255.0;
+      const b = parseInt(s.slice(4, 6), 16) / 255.0;
+      return [Math.pow(r, 2.2), Math.pow(g, 2.2), Math.pow(b, 2.2)];
+    }
+
+    let PALETTE = COLORS.map(hexToLinear);
+
+    // Role-based linear RGB evaluator shared by initial build & instant template switching
+    function evaluateRoleRgb(role, sub, mixT, pal, outBc, outRc, idx3) {
+      const c0 = pal[0], c1 = pal[1], c2 = pal[2], c3 = pal[3];
+      const c4 = pal[4], c5 = pal[5], c6 = pal[6], c7 = pal[7];
+      let br = 0, bg = 0, bb = 0, rr = 0, rg = 0, rb = 0;
+
+      if (role === 0) {
+        // Rose petal (sub 0=primary, 1=secondary)
+        const cm = sub === 0 ? c0 : c1;
+        const dr = sub === 0 ? cm[0] * 0.72 : cm[0] * 0.88;
+        const dg = sub === 0 ? cm[1] * 0.36 : cm[1] * 0.60;
+        const db = sub === 0 ? cm[2] * 0.56 : cm[2] * 0.38;
+        br = dr + (cm[0] - dr) * mixT;
+        bg = dg + (cm[1] - dg) * mixT;
+        bb = db + (cm[2] - db) * mixT;
+        rr = cm[0] * 0.80 + c4[0] * 0.25;
+        rg = cm[1] * 0.80 + c4[1] * 0.25;
+        rb = cm[2] * 0.80 + c4[2] * 0.25;
+      } else if (role === 1) {
+        // Rose core
+        const cm = sub === 0 ? c0 : c1;
+        br = cm[0] * 0.45 + c2[0] * 0.55;
+        bg = cm[1] * 0.45 + c2[1] * 0.55;
+        bb = cm[2] * 0.45 + c2[2] * 0.55;
+        rr = c2[0]; rg = c2[1]; rb = c2[2];
+      } else if (role === 2) {
+        // Leaves (sub 0=body, 1=edge)
+        if (sub === 1) {
+          br = c2[0] * 0.84 + c1[0] * 0.22;
+          bg = c2[1] * 0.84 + c1[1] * 0.22;
+          bb = c2[2] * 0.84 + c1[2] * 0.22;
+        } else {
+          br = c2[0]; bg = c2[1]; bb = c2[2];
+        }
+        rr = c2[0]; rg = c2[1]; rb = c2[2];
+      } else if (role === 3) {
+        // Tiny blossom (sub 0/1/2=petal tint, 3=center, 4=stem)
+        if (sub < 3) {
+          const ct = pal[sub];
+          br = c5[0] * 0.55 + ct[0] * 0.45;
+          bg = c5[1] * 0.55 + ct[1] * 0.45;
+          bb = c5[2] * 0.55 + ct[2] * 0.45;
+        } else if (sub === 3) {
+          br = c2[0] * 0.65 + c1[0] * 0.40;
+          bg = c2[1] * 0.65 + c1[1] * 0.40;
+          bb = c2[2] * 0.65 + c1[2] * 0.40;
+        } else {
+          br = c2[0] * 0.65; bg = c2[1] * 0.65; bb = c2[2] * 0.65;
+        }
+        rr = br; rg = bg; rb = bb;
+      } else if (role === 4) {
+        // Loose drifting petal (sub 0=pink body, 1=cream body, 2=pink rim, 3=cream rim)
+        const cm = (sub % 2 === 0) ? c0 : c1;
+        if (sub >= 2) {
+          br = cm[0] * 0.75 + c4[0] * 0.30;
+          bg = cm[1] * 0.75 + c4[1] * 0.30;
+          bb = cm[2] * 0.75 + c4[2] * 0.30;
+        } else {
+          br = cm[0]; bg = cm[1]; bb = cm[2];
+        }
+        rr = br; rg = bg; rb = bb;
+      } else if (role === 5) {
+        // Cone wrap (sub 0=body, 1=rim, 2=pleat)
+        if (sub === 1) {
+          br = c3[0] * 0.72 + c0[0] * 0.34 + c4[0] * 0.08;
+          bg = c3[1] * 0.72 + c0[1] * 0.34 + c4[1] * 0.08;
+          bb = c3[2] * 0.72 + c0[2] * 0.34 + c4[2] * 0.08;
+        } else if (sub === 2) {
+          br = c3[0] * 0.80 + c0[0] * 0.24;
+          bg = c3[1] * 0.80 + c0[1] * 0.24;
+          bb = c3[2] * 0.80 + c0[2] * 0.24;
+        } else {
+          br = c3[0]; bg = c3[1]; bb = c3[2];
+        }
+        rr = br; rg = bg; rb = bb;
+      } else if (role === 6) {
+        // White satin ribbon
+        br = c4[0] * 0.92 + c1[0] * 0.08;
+        bg = c4[1] * 0.92 + c1[1] * 0.08;
+        bb = c4[2] * 0.92 + c1[2] * 0.08;
+        rr = br; rg = bg; rb = bb;
+      } else if (role === 7) {
+        // Fairy lights (sub 0=wire, 1=bulb inner, 2=bulb outer)
+        if (sub === 0) {
+          br = c6[0] * 0.90 + c1[0] * 0.10;
+          bg = c6[1] * 0.90 + c1[1] * 0.10;
+          bb = c6[2] * 0.90 + c1[2] * 0.10;
+        } else if (sub === 1) {
+          br = c4[0] * 0.60 + c1[0] * 0.40;
+          bg = c4[1] * 0.60 + c1[1] * 0.40;
+          bb = c4[2] * 0.60 + c1[2] * 0.40;
+        } else {
+          br = c6[0]; bg = c6[1]; bb = c6[2];
+        }
+        rr = c4[0] * 0.60 + c1[0] * 0.40;
+        rg = c4[1] * 0.60 + c1[1] * 0.40;
+        rb = c4[2] * 0.60 + c1[2] * 0.40;
+      } else if (role === 8) {
+        // Snow & sparkles (sub 0=snow, 1=gold sparkle, 2=cream sparkle, 3=pink-white sparkle)
+        if (sub === 0) { br = c7[0]; bg = c7[1]; bb = c7[2]; }
+        else if (sub === 1) { br = c2[0]; bg = c2[1]; bb = c2[2]; }
+        else if (sub === 2) { br = c1[0]; bg = c1[1]; bb = c1[2]; }
+        else {
+          br = c0[0] * 0.7 + c7[0] * 0.3;
+          bg = c0[1] * 0.7 + c7[1] * 0.3;
+          bb = c0[2] * 0.7 + c7[2] * 0.3;
+        }
+        rr = br; rg = bg; rb = bb;
+      }
+
+      outBc[idx3] = br; outBc[idx3 + 1] = bg; outBc[idx3 + 2] = bb;
+      if (outRc) { outRc[idx3] = rr; outRc[idx3 + 1] = rg; outRc[idx3 + 2] = rb; }
+    }
+
+    function smoothstep(e0, e1, x) {
+      const t = Math.max(0.0, Math.min(1.0, (x - e0) / Math.max(e1 - e0, 1e-8)));
+      return t * t * (3.0 - 2.0 * t);
+    }
+
+    function smootherstep(e0, e1, x) {
+      const t = Math.max(0.0, Math.min(1.0, (x - e0) / Math.max(e1 - e0, 1e-8)));
+      return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function normalize3(v) {
+      const len = Math.hypot(v[0], v[1], v[2]) + 1e-9;
+      return [v[0] / len, v[1] / len, v[2] / len];
+    }
+
+    function cross3(a, b) {
+      return [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+      ];
+    }
+
+    function orthonormalBasisFromUp(upVec) {
+      const yAxis = normalize3(upVec);
+      const ref = Math.abs(yAxis[2]) > 0.92 ? [1, 0, 0] : [0, 0, 1];
+      const xAxis = normalize3(cross3(ref, yAxis));
+      const zAxis = normalize3(cross3(xAxis, yAxis));
+      return [xAxis, yAxis, zAxis];
+    }
+
+    // =========================================================================
+    // Full-Black Realistic Python IDE + Integrated Terminal
+    // =========================================================================
+    const CODE_LINES = [
+      [{ t: "# bouquet_of_lights.py — Pure Math 3D Particle Bouquet", c: "#6b7385" }],
+      [
+        { t: "import ", c: "#ff4d88" }, { t: "numpy ", c: "#ffe8c8" },
+        { t: "as ", c: "#ff4d88" }, { t: "np", c: "#ffe8c8" },
+        { t: ", ", c: "#a8b2c4" }, { t: "cv2", c: "#ffe8c8" },
+      ],
+      [],
+      [
+        { t: "COLORS", c: "#ffc777" }, { t: " = [", c: "#dce3ef" },
+        { t: '"#ff4d88"', c: "#ff6ea1" }, { t: ", ", c: "#a8b2c4" },
+        { t: '"#ffe8c8"', c: "#ffe8c8" }, { t: ", ", c: "#a8b2c4" },
+        { t: '"#ffc777"', c: "#ffc777" }, { t: ", ", c: "#a8b2c4" },
+        { t: '"#c22e68"', c: "#e04c86" }, { t: ", ", c: "#a8b2c4" },
+        { t: '"#ffffff"', c: "#ffffff" }, { t: "]", c: "#dce3ef" },
+      ],
+      [
+        { t: "QUOTE", c: "#ffc777" }, { t: "  = ", c: "#dce3ef" },
+        { t: '"A flower which never fades out"', c: "#ff9cc2" },
+      ],
+      [
+        { t: "PHI", c: "#ffc777" }, { t: "    = np.pi * (", c: "#ffe8c8" },
+        { t: "3.0", c: "#ffd57a" }, { t: " - np.sqrt(", c: "#ffe8c8" },
+        { t: "5.0", c: "#ffd57a" }, { t: "))", c: "#ffe8c8" },
+      ],
+      [],
+      [
+        { t: "def ", c: "#ff4d88" }, { t: "evaluate_rose_petal", c: "#ffc777" },
+        { t: "(", c: "#dce3ef" }, { t: "u", c: "#ffd9eb" }, { t: ", ", c: "#a8b2c4" },
+        { t: "v", c: "#ffd9eb" }, { t: ", ", c: "#a8b2c4" },
+        { t: "layer", c: "#ffd9eb" }, { t: ", ", c: "#a8b2c4" },
+        { t: "bloom", c: "#ffd9eb" }, { t: "):", c: "#dce3ef" },
+      ],
+      [
+        { t: "    v_cap = v * (", c: "#ffe8c8" }, { t: "1.0", c: "#ffd57a" },
+        { t: " - ", c: "#dce3ef" }, { t: "0.22", c: "#ffd57a" }, { t: " * u * u)", c: "#ffe8c8" },
+      ],
+      [
+        { t: "    alpha = np.interp(bloom, [", c: "#ffe8c8" },
+        { t: "0", c: "#ffd57a" }, { t: ", ", c: "#a8b2c4" }, { t: "1", c: "#ffd57a" },
+        { t: "], [", c: "#ffe8c8" }, { t: "0.18", c: "#ffd57a" },
+        { t: ", ", c: "#a8b2c4" }, { t: "1.02", c: "#ffd57a" }, { t: " * layer])", c: "#ffe8c8" },
+      ],
+      [
+        { t: "    curl  = ", c: "#ffe8c8" }, { t: "0.25", c: "#ffd57a" },
+        { t: " * bloom * max(", c: "#ffe8c8" }, { t: "0", c: "#ffd57a" },
+        { t: ", (v_cap - ", c: "#ffe8c8" }, { t: "0.54", c: "#ffd57a" },
+        { t: ")) ** ", c: "#ffe8c8" }, { t: "2", c: "#ffd57a" },
+      ],
+      [
+        { t: "    theta = layer * PHI + u * (v_cap ** ", c: "#ffe8c8" },
+        { t: "0.44", c: "#ffd57a" }, { t: ")", c: "#ffe8c8" },
+      ],
+      [
+        { t: "    r_cyl = ", c: "#ffe8c8" }, { t: "0.045", c: "#ffd57a" },
+        { t: " + v_cap * np.sin(alpha) + ", c: "#ffe8c8" },
+        { t: "0.88", c: "#ffd57a" }, { t: " * curl", c: "#ffe8c8" },
+      ],
+      [
+        { t: "    return ", c: "#ff4d88" },
+        { t: "r_cyl * np.cos(theta), v_cap * np.cos(alpha) - ", c: "#ffe8c8" },
+        { t: "0.92", c: "#ffd57a" }, { t: " * curl, r_cyl * np.sin(theta)", c: "#ffe8c8" },
+      ],
+      [],
+      [
+        { t: "def ", c: "#ff4d88" }, { t: "render_bouquet", c: "#ffc777" },
+        { t: "(", c: "#dce3ef" }, { t: "points", c: "#ffd9eb" }, { t: "=", c: "#dce3ef" },
+        { t: "165_000", c: "#ffd57a" }, { t: "):", c: "#dce3ef" },
+      ],
+      [
+        { t: "    wrap   = cone_paper_wrap(pleats=", c: "#ffe8c8" }, { t: "7", c: "#ffd57a" },
+        { t: ", color=COLORS[", c: "#ffe8c8" }, { t: "3", c: "#ffd57a" }, { t: "])", c: "#ffe8c8" },
+      ],
+      [
+        { t: "    ribbon = satin_bow(loops=", c: "#ffe8c8" }, { t: "2", c: "#ffd57a" },
+        { t: ", tails=", c: "#ffe8c8" }, { t: "2", c: "#ffd57a" },
+        { t: ", color=COLORS[", c: "#ffe8c8" }, { t: "4", c: "#ffd57a" }, { t: "])", c: "#ffe8c8" },
+      ],
+      [
+        { t: "    roses  = [parametric_rose(i) ", c: "#ffe8c8" }, { t: "for ", c: "#ff4d88" },
+        { t: "i ", c: "#ffe8c8" }, { t: "in ", c: "#ff4d88" },
+        { t: "range", c: "#ffc777" }, { t: "(", c: "#dce3ef" },
+        { t: "10", c: "#ffd57a" }, { t: ")]", c: "#ffe8c8" },
+      ],
+      [
+        { t: "    aura   = drifting_flowers(outer=", c: "#ffe8c8" }, { t: "73", c: "#ffd57a" },
+        { t: ") + twin_fairy_spirals(", c: "#ffe8c8" }, { t: "72", c: "#ffd57a" }, { t: ")", c: "#ffe8c8" },
+      ],
+      [
+        { t: "    return ", c: "#ff4d88" },
+        { t: "aces_bloom(additive_splat(wrap + ribbon + roses + aura))", c: "#ffe8c8" },
+      ],
+    ];
+
+    const TERMINAL_LOGS = [
+      { at: 2.35, text: "PS D:\\Python flower> python bouquet_of_lights.py --render", color: "#ffffff" },
+      { at: 2.80, text: "[1/3] Compiling 10 bouquet roses + 8 floating outer roses...", color: "#ff72a6" },
+      { at: 3.30, text: "[2/3] Weaving deep-pink wrap, satin bow, gold leaves & blossoms...", color: "#ffc777" },
+      { at: 3.78, text: "[3/3] Shifting spectrum -> A flower which never fades out...", color: "#ffe8c8" },
+    ];
+
+    const TOTAL_CODE_CHARS = CODE_LINES.reduce(
+      (sum, line) => sum + line.reduce((s, tok) => s + tok.t.length, 0) + 1,
+      0
+    );
+
+    // Full-screen black IDE metrics (fills entire viewport vw x vh)
+    function computeIdeMetrics(vw, vh) {
+      const x = 0;
+      const y = 0;
+      const w = vw;
+      const h = vh;
+      const showSidebar = vw >= 740;
+      const showMinimap = vw >= 620;
+      const actBarW = showSidebar ? 46 : 0;
+      const sideW = showSidebar ? 196 : 0;
+      const titleH = 36;
+      const tabH = 34;
+      const breadH = 24;
+      const statusH = 24;
+      const termH = Math.min(136, Math.max(106, Math.floor(vh * 0.21)));
+      const edX = x + actBarW + sideW;
+      const edY = y + titleH + tabH + breadH;
+      const edW = w - actBarW - sideW;
+      const edH = h - titleH - tabH - breadH - termH - statusH;
+      const mmW = showMinimap ? 68 : 0;
+      const textAvailW = Math.max(240, edW - 56 - mmW);
+      const maxLineChars = 72;
+      const fitFont = (textAvailW / (maxLineChars * 0.605));
+      const fitHeight = (edH - 20) / (CODE_LINES.length * 1.44);
+      const fontSize = Math.max(9.5, Math.min(15.2, fitFont, fitHeight));
+      return {
+        x, y, w, h,
+        showSidebar, showMinimap, actBarW, sideW, mmW,
+        titleH, tabH, breadH, statusH, termH,
+        edX, edY, edW, edH, fontSize,
+      };
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawCodeEditor(ctx, vw, vh, charBudget, t) {
+      ctx.clearRect(0, 0, vw, vh);
+
+      const globalFade = t < 4.45 ? 1.0 : 1.0 - smootherstep(4.45, 5.25, t);
+      if (globalFade <= 0.004) return;
+
+      const chromeAlpha = globalFade * (1.0 - smootherstep(4.25, 4.92, t));
+      const m = computeIdeMetrics(vw, vh);
+      const lineH = m.fontSize * 1.44;
+      const gutterW = 46;
+      const codePadL = 12;
+
+      ctx.save();
+
+      // 1) Full-Screen Pitch-Black IDE Chrome
+      if (chromeAlpha > 0.004) {
+        ctx.save();
+        ctx.globalAlpha = chromeAlpha;
+
+        // Pure black full-screen background
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, vw, vh);
+
+        // Top Title Bar
+        ctx.fillStyle = "#060608";
+        ctx.fillRect(0, 0, vw, m.titleH);
+        ctx.strokeStyle = "#18181f";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, m.titleH);
+        ctx.lineTo(vw, m.titleH);
+        ctx.stroke();
+
+        // Traffic lights
+        const dots = ["#ff5f56", "#ffbd2e", "#27c93f"];
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(18 + i * 18, m.titleH * 0.5, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = dots[i];
+          ctx.fill();
+        }
+
+        // Centered command palette / project pill
+        const pillW = Math.min(360, vw * 0.44);
+        const pillX = (vw - pillW) * 0.5;
+        ctx.fillStyle = "#0d0d12";
+        ctx.strokeStyle = "#22222c";
+        roundRect(ctx, pillX, 6, pillW, 23, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = `11.5px Consolas, "Cascadia Code", monospace`;
+        ctx.fillStyle = "rgba(255, 232, 200, 0.70)";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Python flower — bouquet_of_lights.py", vw * 0.5, m.titleH * 0.5 + 0.5);
+        ctx.textAlign = "left";
+
+        // ▶ Run button in top-right of title bar
+        const runPulse = t >= 2.25 && t <= 3.0 ? Math.sin(Math.PI * smoothstep(2.25, 3.0, t)) : 0.0;
+        const runBtnX = vw - 78;
+        ctx.fillStyle = runPulse > 0.1 ? `rgba(255, 77, 136, ${0.30 + 0.45 * runPulse})` : "rgba(255, 199, 119, 0.10)";
+        ctx.strokeStyle = runPulse > 0.1 ? "#ff4d88" : "rgba(255, 199, 119, 0.32)";
+        roundRect(ctx, runBtnX, 6, 62, 23, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffe8c8";
+        ctx.font = `600 11px Consolas, monospace`;
+        ctx.fillText("▶ Run", runBtnX + 11, m.titleH * 0.5 + 0.5);
+
+        // Activity Bar & Explorer Sidebar
+        if (m.showSidebar) {
+          const sideTop = m.titleH;
+          const sideH = vh - m.titleH - m.statusH;
+
+          ctx.fillStyle = "#030305";
+          ctx.fillRect(0, sideTop, m.actBarW, sideH);
+          ctx.strokeStyle = "#16161d";
+          ctx.beginPath();
+          ctx.moveTo(m.actBarW, sideTop);
+          ctx.lineTo(m.actBarW, sideTop + sideH);
+          ctx.stroke();
+
+          ctx.fillStyle = "#ff4d88";
+          ctx.fillRect(0, sideTop + 12, 2.5, 28);
+          ctx.strokeStyle = "rgba(255, 232, 200, 0.85)";
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(14, sideTop + 17, 16, 19);
+          ctx.strokeStyle = "rgba(255, 232, 200, 0.36)";
+          ctx.beginPath();
+          ctx.arc(21, sideTop + 66, 7, 0, Math.PI * 2);
+          ctx.moveTo(26, sideTop + 71);
+          ctx.lineTo(31, sideTop + 76);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(15, sideTop + 102);
+          ctx.lineTo(29, sideTop + 110);
+          ctx.lineTo(15, sideTop + 118);
+          ctx.closePath();
+          ctx.stroke();
+
+          const expX = m.actBarW;
+          ctx.fillStyle = "#050507";
+          ctx.fillRect(expX, sideTop, m.sideW, sideH);
+          ctx.strokeStyle = "#16161d";
+          ctx.beginPath();
+          ctx.moveTo(expX + m.sideW, sideTop);
+          ctx.lineTo(expX + m.sideW, sideTop + sideH);
+          ctx.stroke();
+
+          ctx.font = `600 10.5px Consolas, monospace`;
+          ctx.fillStyle = "rgba(255, 232, 200, 0.45)";
+          ctx.fillText("EXPLORER", expX + 14, sideTop + 20);
+
+          ctx.font = `600 11px Consolas, monospace`;
+          ctx.fillStyle = "rgba(255, 232, 200, 0.82)";
+          ctx.fillText("▾ PYTHON FLOWER", expX + 12, sideTop + 46);
+
+          ctx.fillStyle = "rgba(255, 77, 136, 0.14)";
+          ctx.fillRect(expX, sideTop + 58, m.sideW, 25);
+          ctx.font = `11.5px Consolas, monospace`;
+          ctx.fillStyle = "#ffc777";
+          ctx.fillText("py", expX + 22, sideTop + 71);
+          ctx.fillStyle = "#ffe8c8";
+          ctx.fillText("bouquet_of_lights.py", expX + 42, sideTop + 71);
+
+          ctx.fillStyle = "rgba(255, 232, 200, 0.48)";
+          ctx.fillText("<> index.html", expX + 22, sideTop + 98);
+          ctx.fillText("▣  preview.png", expX + 22, sideTop + 122);
+          ctx.fillText("≡  palette.cfg", expX + 22, sideTop + 146);
+        }
+
+        // Tabs Bar
+        const tabY = m.titleH;
+        ctx.fillStyle = "#040406";
+        ctx.fillRect(m.edX, tabY, m.edW, m.tabH);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(m.edX, tabY, 188, m.tabH);
+        ctx.fillStyle = "#ff4d88";
+        ctx.fillRect(m.edX, tabY, 188, 2);
+        ctx.font = `11.5px Consolas, monospace`;
+        ctx.fillStyle = "#ffc777";
+        ctx.fillText("py", m.edX + 14, tabY + m.tabH * 0.5 + 1);
+        ctx.fillStyle = "#fff1e6";
+        ctx.fillText("bouquet_of_lights.py", m.edX + 35, tabY + m.tabH * 0.5 + 1);
+        ctx.fillStyle = "rgba(255, 232, 200, 0.45)";
+        ctx.fillText("×", m.edX + 172, tabY + m.tabH * 0.5 + 1);
+        ctx.fillStyle = "rgba(255, 232, 200, 0.42)";
+        ctx.fillText("index.html", m.edX + 206, tabY + m.tabH * 0.5 + 1);
+
+        // Breadcrumbs Bar
+        const breadY = tabY + m.tabH;
+        ctx.fillStyle = "#020203";
+        ctx.fillRect(m.edX, breadY, m.edW, m.breadH);
+        ctx.font = `11px Consolas, monospace`;
+        ctx.fillStyle = "rgba(255, 232, 200, 0.46)";
+        ctx.fillText("Python flower  ›  bouquet_of_lights.py  ›  render_bouquet()", m.edX + 16, breadY + m.breadH * 0.5);
+
+        // Main Pure Black Editor Canvas
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(m.edX, m.edY, m.edW, m.edH);
+
+        // Subtle indentation vertical guides
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+        ctx.lineWidth = 1;
+        const charWApprox = m.fontSize * 0.6;
+        for (const ind of [4, 8]) {
+          const gx = m.edX + gutterW + codePadL + ind * charWApprox;
+          ctx.beginPath();
+          ctx.moveTo(gx, m.edY + 8);
+          ctx.lineTo(gx, m.edY + m.edH - 6);
+          ctx.stroke();
+        }
+
+        // Minimap on right edge
+        if (m.showMinimap) {
+          const mmX = m.edX + m.edW - m.mmW;
+          ctx.fillStyle = "#040406";
+          ctx.fillRect(mmX, m.edY, m.mmW, m.edH);
+          for (let li = 0; li < CODE_LINES.length; li++) {
+            const line = CODE_LINES[li];
+            let mx = mmX + 10;
+            const my = m.edY + 14 + li * 6.0;
+            for (const tok of line) {
+              const tw = Math.min(34, tok.t.length * 0.8);
+              ctx.fillStyle = tok.c;
+              ctx.globalAlpha = chromeAlpha * 0.46;
+              ctx.fillRect(mx, my, tw, 2.4);
+              mx += tw + 1;
+            }
+          }
+          ctx.globalAlpha = chromeAlpha;
+        }
+
+        // Integrated Terminal Pane
+        const termTop = m.edY + m.edH;
+        ctx.fillStyle = "#030305";
+        ctx.fillRect(m.edX, termTop, m.edW, m.termH);
+        ctx.strokeStyle = "#1b161d";
+        ctx.beginPath();
+        ctx.moveTo(m.edX, termTop);
+        ctx.lineTo(m.edX + m.edW, termTop);
+        ctx.stroke();
+
+        ctx.font = `600 10.5px Consolas, monospace`;
+        ctx.fillStyle = "rgba(255, 232, 200, 0.36)";
+        ctx.fillText("PROBLEMS", m.edX + 16, termTop + 15);
+        ctx.fillText("OUTPUT", m.edX + 86, termTop + 15);
+        ctx.fillStyle = "#ffe8c8";
+        ctx.fillText("TERMINAL", m.edX + 144, termTop + 15);
+        ctx.fillStyle = "#ff4d88";
+        ctx.fillRect(m.edX + 144, termTop + 23, 52, 1.5);
+        ctx.fillStyle = "rgba(255, 232, 200, 0.45)";
+        ctx.textAlign = "right";
+        ctx.fillText("powershell — venv", m.edX + m.edW - 18, termTop + 15);
+        ctx.textAlign = "left";
+
+        // Bottom Status Bar
+        const stY = vh - m.statusH;
+        ctx.fillStyle = "#260815";
+        ctx.fillRect(0, stY, vw, m.statusH);
+        ctx.font = `11px Consolas, monospace`;
+        ctx.fillStyle = "#ffe8c8";
+        ctx.fillText("main*  ✓ 165,000 pts", 16, stY + m.statusH * 0.5 + 0.5);
+        ctx.textAlign = "right";
+        const rightStatus = vw >= 640
+          ? "Ln 21, Col 68   UTF-8   Python 3.14.3   RTX 4050 Ready"
+          : "UTF-8   Python 3.14.3";
+        ctx.fillText(rightStatus, vw - 16, stY + m.statusH * 0.5 + 0.5);
+        ctx.textAlign = "left";
+
+        ctx.restore();
+      }
+
+      // 2) Typed Python Code + Gutter + Terminal Output
+      ctx.globalAlpha = globalFade;
+      ctx.font = `${m.fontSize}px Consolas, "Cascadia Code", monospace`;
+      ctx.textBaseline = "top";
+      ctx.textAlign = "left";
+
+      let remaining = Math.floor(charBudget);
+      let activeLineIdx = 0;
+      let cursorX = m.edX + gutterW + codePadL;
+      let cursorY = m.edY + 10;
+      let cursorPlaced = false;
+
+      let remCount = remaining;
+      for (let li = 0; li < CODE_LINES.length; li++) {
+        const len = CODE_LINES[li].reduce((s, tok) => s + tok.t.length, 0) + 1;
+        if (remCount <= len) {
+          activeLineIdx = li;
+          break;
+        }
+        remCount -= len;
+        activeLineIdx = li;
+      }
+
+      if (chromeAlpha > 0.01 && t < 4.5) {
+        const hlY = m.edY + 10 + activeLineIdx * lineH - 1;
+        if (hlY < m.edY + m.edH - lineH) {
+          ctx.fillStyle = `rgba(255, 77, 136, ${0.08 * chromeAlpha})`;
+          ctx.fillRect(m.edX + gutterW, hlY, m.edW - gutterW - m.mmW, lineH);
+        }
+      }
+
+      for (let li = 0; li < CODE_LINES.length; li++) {
+        const yPos = m.edY + 10 + li * lineH;
+        if (yPos > m.edY + m.edH - lineH * 0.5) break;
+        const line = CODE_LINES[li];
+
+        if (remaining <= 0 && !cursorPlaced) {
+          cursorX = m.edX + gutterW + codePadL;
+          cursorY = yPos;
+          cursorPlaced = true;
+          break;
+        }
+
+        ctx.fillStyle = li === activeLineIdx ? "rgba(255, 199, 119, 0.78)" : "rgba(255, 232, 200, 0.28)";
+        ctx.fillText(String(li + 1).padStart(2, " "), m.edX + 14, yPos);
+        if (li >= 3 && li <= 13) {
+          ctx.fillStyle = "rgba(255, 77, 136, 0.55)";
+          ctx.fillRect(m.edX + gutterW - 4, yPos + 1, 2, lineH - 3);
+        }
+
+        let xPos = m.edX + gutterW + codePadL;
+        for (let ti = 0; ti < line.length; ti++) {
+          const tok = line[ti];
+          if (remaining <= 0) break;
+          const take = Math.min(remaining, tok.t.length);
+          const slice = tok.t.slice(0, take);
+          ctx.fillStyle = tok.c;
+          ctx.fillText(slice, xPos, yPos);
+          xPos += ctx.measureText(slice).width;
+          remaining -= take;
+          if (remaining === 0 && !cursorPlaced) {
+            cursorX = xPos;
+            cursorY = yPos;
+            cursorPlaced = true;
+          }
+        }
+        if (remaining > 0) {
+          remaining -= 1;
+          cursorX = m.edX + gutterW + codePadL;
+          cursorY = yPos + lineH;
+        }
+      }
+
+      if (t < 2.50 && Math.floor(t * 4.5) % 2 === 0) {
+        ctx.fillStyle = "#ff4d88";
+        ctx.fillRect(cursorX + 1, cursorY + 1, 2.4, m.fontSize * 1.05);
+      }
+
+      const termTop = m.edY + m.edH;
+      const tFont = Math.max(9.5, Math.min(12.2, m.fontSize * 0.88));
+      ctx.font = `${tFont}px Consolas, "Cascadia Code", monospace`;
+      const termStartY = termTop + 32;
+      for (let i = 0; i < TERMINAL_LOGS.length; i++) {
+        const entry = TERMINAL_LOGS[i];
+        if (t < entry.at) continue;
+        const progress = Math.min(1.0, (t - entry.at) / 0.30);
+        const chars = Math.floor(entry.text.length * progress);
+        ctx.fillStyle = entry.color;
+        ctx.fillText(entry.text.slice(0, chars), m.edX + 16, termStartY + i * (tFont * 1.48));
+      }
+
+      if (t >= 2.80 && chromeAlpha > 0.02) {
+        const pFill = smoothstep(2.80, 4.35, t);
+        const barW = Math.min(300, m.edW - 40);
+        const barX = m.edX + 16;
+        const barY = termTop + m.termH - 16;
+        ctx.fillStyle = `rgba(255, 232, 200, ${0.10 * chromeAlpha})`;
+        roundRect(ctx, barX, barY, barW, 5, 3);
+        ctx.fill();
+        const grad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+        grad.addColorStop(0, "#ff4d88");
+        grad.addColorStop(0.55, "#ffc777");
+        grad.addColorStop(1, "#ffe8c8");
+        ctx.fillStyle = grad;
+        roundRect(ctx, barX, barY, Math.max(4, barW * pFill), 5, 3);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function sampleCodePixelOrigins(count, rng, vw, vh) {
+      const refW = Math.max(360, Math.round(vw || 1280));
+      const refH = Math.max(480, Math.round(vh || 800));
+      const m = computeIdeMetrics(refW, refH);
+      const off = document.createElement("canvas");
+      off.width = refW;
+      off.height = refH;
+      const octx = off.getContext("2d");
+
+      octx.clearRect(0, 0, refW, refH);
+      const lineH = m.fontSize * 1.44;
+      const gutterW = 46;
+      const codePadL = 12;
+
+      octx.font = `${m.fontSize}px Consolas, "Cascadia Code", monospace`;
+      octx.textBaseline = "top";
+      for (let li = 0; li < CODE_LINES.length; li++) {
+        const yPos = m.edY + 10 + li * lineH;
+        if (yPos > m.edY + m.edH - lineH * 0.5) break;
+        octx.fillStyle = "rgba(255, 232, 200, 0.35)";
+        octx.fillText(String(li + 1).padStart(2, " "), m.edX + 14, yPos);
+
+        let xPos = m.edX + gutterW + codePadL;
+        for (const tok of CODE_LINES[li]) {
+          octx.fillStyle = tok.c;
+          octx.fillText(tok.t, xPos, yPos);
+          xPos += octx.measureText(tok.t).width;
+        }
+      }
+
+      const termTop = m.edY + m.edH;
+      const tFont = Math.max(9.5, Math.min(12.2, m.fontSize * 0.88));
+      octx.font = `${tFont}px Consolas, "Cascadia Code", monospace`;
+      for (let i = 0; i < TERMINAL_LOGS.length; i++) {
+        octx.fillStyle = TERMINAL_LOGS[i].color;
+        octx.fillText(TERMINAL_LOGS[i].text, m.edX + 16, termTop + 32 + i * (tFont * 1.48));
+      }
+
+      const img = octx.getImageData(0, 0, refW, refH).data;
+      const pixels = [];
+      for (let y = 0; y < refH; y++) {
+        for (let x = 0; x < refW; x++) {
+          const idx = (y * refW + x) * 4;
+          if (img[idx + 3] > 32) {
+            pixels.push([
+              (x / refW) * 2.0 - 1.0,
+              1.0 - (y / refH) * 2.0,
+              Math.pow(img[idx] / 255.0, 2.2),
+              Math.pow(img[idx + 1] / 255.0, 2.2),
+              Math.pow(img[idx + 2] / 255.0, 2.2),
+            ]);
+          }
+        }
+      }
+
+      const codePos = new Float32Array(count * 2);
+      const codeCol = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const p = pixels[Math.floor(rng() * pixels.length)];
+        codePos[i * 2] = p[0] + (rng() - 0.5) * 0.003;
+        codePos[i * 2 + 1] = p[1] + (rng() - 0.5) * 0.003;
+        codeCol[i * 3] = p[2];
+        codeCol[i * 3 + 1] = p[3];
+        codeCol[i * 3 + 2] = p[4];
+      }
+      return { codePos, codeCol };
+    }
+
+    // =========================================================================
+    // Procedural 3D Geometry: Bouquet + Floating Flowers Outside the Bouquet
+    // =========================================================================
+    function buildBouquetGeometry() {
+      const rng = createRng(SEED);
+
+      const N_BOUQUET_ROSES = 10;
+      const PTS_PER_BOUQUET_ROSE = 2500; // 25,000
+      const N_CONE_ROSES = 7;
+      const PTS_PER_CONE_ROSE = 1350;    //  9,450 (7 lush roses nested in center/throat of cone!)
+      const N_OUTER_ROSES = 8;
+      const PTS_PER_OUTER_ROSE = 850;    //  6,800 (8 floating curled roses outside!)
+      const PTS_LEAVES = 6600;           //  6,600 (24 gold leaves: outer, inner, & cone throat)
+      const PTS_BLOSSOMS = 9840;         //  9,840 (205 tiny blossoms: collar, center cone, & outer)
+      const PTS_PETALS = 2160;           //  2,160 (48 drifting glowing petals outside!)
+      const PTS_WRAP = 11500;            // 11,500
+      const PTS_RIBBON = 4800;           //  4,800
+      const PTS_LIGHTS = 3600;           //  3,600
+      const TOTAL_BOUQUET =
+        N_BOUQUET_ROSES * PTS_PER_BOUQUET_ROSE +
+        N_CONE_ROSES * PTS_PER_CONE_ROSE +
+        N_OUTER_ROSES * PTS_PER_OUTER_ROSE +
+        PTS_LEAVES +
+        PTS_BLOSSOMS +
+        PTS_PETALS +
+        PTS_WRAP +
+        PTS_RIBBON +
+        PTS_LIGHTS; // 79,750
+      const PTS_SNOW = 3200;
+      const PTS_FALL = 3212; // 38 falling 5-petal flowers (1672) + 44 tumbling petals (1540)
+
+      const aParam = new Float32Array(TOTAL_BOUQUET * 4);
+      const aExtra = new Float32Array(TOTAL_BOUQUET * 4);
+      const aAnchorPos = new Float32Array(TOTAL_BOUQUET * 3);
+      const aAnchorRot0 = new Float32Array(TOTAL_BOUQUET * 3);
+      const aAnchorRot1 = new Float32Array(TOTAL_BOUQUET * 3);
+      const aAnchorRot2 = new Float32Array(TOTAL_BOUQUET * 3);
+      const aNormal = new Float32Array(TOTAL_BOUQUET * 3);
+      const aBaseCol = new Float32Array(TOTAL_BOUQUET * 3);
+      const aRimCol = new Float32Array(TOTAL_BOUQUET * 3);
+      const aMeta = new Float32Array(TOTAL_BOUQUET * 4);
+
+      const bRole = new Uint8Array(TOTAL_BOUQUET);
+      const bSub = new Uint8Array(TOTAL_BOUQUET);
+      const bMix = new Float32Array(TOTAL_BOUQUET);
+
+      let ptr = 0;
+
+      function pushPoint(
+        p0, p1, p2, p3,
+        typeId, scale, delay, swirlDir,
+        ax, ay, az,
+        r0, r1, r2,
+        nx, ny, nz,
+        roleId, roleSub, roleMix,
+        br, twPhase, twSpeed, flag
+      ) {
+        const i4 = ptr * 4;
+        const i3 = ptr * 3;
+        aParam[i4] = p0; aParam[i4 + 1] = p1; aParam[i4 + 2] = p2; aParam[i4 + 3] = p3;
+        aExtra[i4] = typeId; aExtra[i4 + 1] = scale; aExtra[i4 + 2] = delay; aExtra[i4 + 3] = swirlDir;
+        aAnchorPos[i3] = ax; aAnchorPos[i3 + 1] = ay; aAnchorPos[i3 + 2] = az;
+        aAnchorRot0[i3] = r0[0]; aAnchorRot0[i3 + 1] = r0[1]; aAnchorRot0[i3 + 2] = r0[2];
+        aAnchorRot1[i3] = r1[0]; aAnchorRot1[i3 + 1] = r1[1]; aAnchorRot1[i3 + 2] = r1[2];
+        aAnchorRot2[i3] = r2[0]; aAnchorRot2[i3 + 1] = r2[1]; aAnchorRot2[i3 + 2] = r2[2];
+        aNormal[i3] = nx; aNormal[i3 + 1] = ny; aNormal[i3 + 2] = nz;
+        bRole[ptr] = roleId; bSub[ptr] = roleSub; bMix[ptr] = roleMix;
+        evaluateRoleRgb(roleId, roleSub, roleMix, PALETTE, aBaseCol, aRimCol, i3);
+        aMeta[i4] = br; aMeta[i4 + 1] = twPhase; aMeta[i4 + 2] = twSpeed; aMeta[i4 + 3] = flag;
+        ptr++;
+      }
+
+      // Helper to populate any parametric rose (dome, cone-center, or outer floating)
+      function appendRose(rx, ry, rz, rot, scale, isPink, nPetals, ptsPerPetal, totalPts, isFloatingOuter) {
+        const rosePhase = rng() * Math.PI * 2;
+        const ptsCore = totalPts - nPetals * ptsPerPetal;
+        const subCol = isPink ? 0 : 1;
+        const petalFlag = isFloatingOuter ? 2.0 : 0.0;
+        const coreFlag = isFloatingOuter ? 3.0 : 1.0;
+        const delayBase = isFloatingOuter ? 0.42 : 0.30;
+
+        for (let p = 0; p < nPetals; p++) {
+          const sp = p / (nPetals - 1.0);
+          const phiP = p * GOLDEN_ANGLE + rosePhase;
+          const nBody = Math.floor(ptsPerPetal * 0.58);
+          const nRim = Math.floor(ptsPerPetal * 0.32);
+
+          for (let k = 0; k < ptsPerPetal; k++) {
+            let u, v;
+            if (k < nBody) {
+              const ru = rng() * 2.0 - 1.0;
+              u = Math.sign(ru) * Math.pow(Math.abs(ru), 0.78);
+              v = 1.0 - Math.pow(rng(), 1.45);
+            } else if (k < nBody + nRim) {
+              u = (rng() * 2.0 - 1.0) * 0.98;
+              v = 0.935 + rng() * 0.065;
+            } else {
+              const side = rng() < 0.5 ? -1.0 : 1.0;
+              u = side * (0.88 + rng() * 0.12);
+              v = 0.22 + rng() * 0.76;
+            }
+
+            const tDepth = Math.min(1.0, Math.max(0.0, 0.25 * sp + 0.75 * v));
+            const rimW = smoothstep(0.88, 1.0, v);
+            const sideW = smoothstep(0.86, 1.0, Math.abs(u)) * smoothstep(0.25, 0.75, v);
+            const edgeGlow = Math.max(rimW, 0.65 * sideW);
+            const br = (0.18 + 0.24 * v + 0.84 * edgeGlow) * (0.84 + 0.22 * sp) * (isFloatingOuter ? 1.08 : 1.0);
+
+            pushPoint(
+              u, v, sp, phiP,
+              0.0, scale, delayBase + 0.25 * (1.0 - sp) + rng() * 0.12, rng() < 0.5 ? -1.0 : 1.0,
+              rx, ry, rz,
+              rot[0], rot[1], rot[2],
+              0, 1, 0,
+              0, subCol, tDepth,
+              br, rng() * Math.PI * 2, 1.8 + rng() * 2.2, petalFlag
+            );
+          }
+        }
+
+        for (let k = 0; k < ptsCore; k++) {
+          const angC = rng() * Math.PI * 2;
+          const radC = Math.sqrt(rng()) * 0.20 * scale;
+          const cx = radC * Math.cos(angC);
+          const cy = (0.20 + rng() * 0.24) * scale;
+          const cz = radC * Math.sin(angC);
+          pushPoint(
+            cx, cy, cz, 0.0,
+            0.0, scale, delayBase + 0.05 + rng() * 0.20, rng() < 0.5 ? -1.0 : 1.0,
+            rx, ry, rz,
+            rot[0], rot[1], rot[2],
+            0, 1, 0,
+            1, subCol, 0.0,
+            0.68 + rng() * 0.45, rng() * Math.PI * 2, 2.0 + rng() * 2.0, coreFlag
+          );
+        }
+      }
+
+      // 1A. 10 Bouquet Dome Roses
+      const pts2d = [];
+      for (let i = 0; i < N_BOUQUET_ROSES; i++) {
+        if (i === 0) pts2d.push([0, 0]);
+        else {
+          const r = 0.68 * Math.sqrt(i / (N_BOUQUET_ROSES - 1.0));
+          const ang = i * GOLDEN_ANGLE + 0.35;
+          pts2d.push([r * Math.cos(ang), r * Math.sin(ang)]);
+        }
+      }
+      const minDist = 0.50;
+      for (let step = 0; step < 180; step++) {
+        const forces = Array.from({ length: N_BOUQUET_ROSES }, () => [0, 0]);
+        for (let i = 0; i < N_BOUQUET_ROSES; i++) {
+          for (let j = i + 1; j < N_BOUQUET_ROSES; j++) {
+            const dx = pts2d[i][0] - pts2d[j][0];
+            const dz = pts2d[i][1] - pts2d[j][1];
+            const d = Math.hypot(dx, dz) + 1e-9;
+            if (d < minDist) {
+              const push = ((minDist - d) * 0.28) / d;
+              forces[i][0] += dx * push;
+              forces[i][1] += dz * push;
+              forces[j][0] -= dx * push;
+              forces[j][1] -= dz * push;
+            }
+          }
+          forces[i][0] -= pts2d[i][0] * 0.024;
+          forces[i][1] -= pts2d[i][1] * 0.024;
+        }
+        forces[0][0] *= 0.2;
+        forces[0][1] *= 0.2;
+        for (let i = 0; i < N_BOUQUET_ROSES; i++) {
+          pts2d[i][0] += forces[i][0];
+          pts2d[i][1] += forces[i][1];
+          const rad = Math.hypot(pts2d[i][0], pts2d[i][1]);
+          if (rad > 0.70) {
+            pts2d[i][0] *= 0.70 / rad;
+            pts2d[i][1] *= 0.70 / rad;
+          }
+        }
+      }
+
+      for (let i = 0; i < N_BOUQUET_ROSES; i++) {
+        const [rx, rz] = pts2d[i];
+        const r2 = rx * rx + rz * rz;
+        const r = Math.sqrt(r2);
+        const ry = 0.84 - 0.72 * r2;
+        const tilt = 0.92 * r;
+        const ang = r > 1e-6 ? Math.atan2(rz, rx) : 0.0;
+        const rot = orthonormalBasisFromUp([Math.sin(tilt) * Math.cos(ang), Math.cos(tilt), Math.sin(tilt) * Math.sin(ang)]);
+        const scale = 0.202 - 0.012 * r + (rng() - 0.5) * 0.008;
+        appendRose(rx, ry, rz, rot, scale, i % 2 === 0, 24, 102, PTS_PER_BOUQUET_ROSE, false);
+      }
+
+      // 1A-2. 7 Nested Center-of-Cone Roses (filling the inner throat/mouth of the cone wrap!)
+      for (let i = 0; i < N_CONE_ROSES; i++) {
+        const isCenterThroat = i === 0;
+        const ang = isCenterThroat ? Math.PI * 0.5 : (i - 1) * ((Math.PI * 2) / 6) + 0.24;
+        const rad = isCenterThroat ? 0.24 : 0.48 + rng() * 0.06;
+        const ry = isCenterThroat ? 0.34 : 0.28 + rng() * 0.08;
+        const rx = rad * Math.cos(ang);
+        const rz = rad * Math.sin(ang);
+        const tilt = isCenterThroat ? 0.75 : 0.88;
+        const rot = orthonormalBasisFromUp([Math.sin(tilt) * Math.cos(ang), Math.cos(tilt), Math.sin(tilt) * Math.sin(ang)]);
+        const scale = isCenterThroat ? 0.165 : 0.148 + rng() * 0.014;
+        appendRose(rx, ry, rz, rot, scale, i % 2 === 1, 18, 73, PTS_PER_CONE_ROSE, false);
+      }
+
+      // 1B. 8 Floating Satellite Roses Blooming Outside the Bouquet!
+      for (let i = 0; i < N_OUTER_ROSES; i++) {
+        const ang = i * ((Math.PI * 2) / N_OUTER_ROSES) + 0.28 + (rng() - 0.5) * 0.22;
+        const rad = 1.24 + 0.34 * rng();
+        const ry = -0.58 + 1.56 * ((i % 4) / 3.0) + (rng() - 0.5) * 0.26;
+        const rx = rad * Math.cos(ang);
+        const rz = rad * Math.sin(ang);
+        const upVec = normalize3([Math.cos(ang) * 0.65, 0.72 + (rng() - 0.5) * 0.3, Math.sin(ang) * 0.65]);
+        const rot = orthonormalBasisFromUp(upVec);
+        const scale = 0.092 + rng() * 0.036;
+        appendRose(rx, ry, rz, rot, scale, i % 2 === 1, 14, 58, PTS_PER_OUTER_ROSE, true);
+      }
+
+      // 2. 24 Gold Leaves (12 outer collar + 6 inner dome + 6 center-cone throat) (typeId = 1)
+      const nLeaves = 24;
+      const ptsPerLeaf = Math.floor(PTS_LEAVES / nLeaves);
+      const leafRem = PTS_LEAVES - ptsPerLeaf * nLeaves;
+
+      for (let i = 0; i < nLeaves; i++) {
+        const cnt = ptsPerLeaf + (i < leafRem ? 1 : 0);
+        const isOuter = i < 12;
+        const isThroat = i >= 18;
+        const ang = isOuter
+          ? i * ((Math.PI * 2) / 12) + (rng() - 0.5) * 0.20
+          : isThroat
+          ? (i - 18) * ((Math.PI * 2) / 6) + 0.52 + (rng() - 0.5) * 0.16
+          : (i - 12) * ((Math.PI * 2) / 6) + 0.30 + (rng() - 0.5) * 0.24;
+        const rad = isOuter ? 0.63 + rng() * 0.09 : (isThroat ? 0.42 + rng() * 0.08 : 0.48 + rng() * 0.09);
+        const yPos = isOuter ? 0.45 + rng() * 0.09 : (isThroat ? 0.24 + rng() * 0.08 : 0.55 + rng() * 0.10);
+        const tilt = isOuter ? 0.72 + rng() * 0.22 : (isThroat ? 0.92 + rng() * 0.18 : 0.52 + rng() * 0.22);
+        const lLen = isOuter ? 0.24 + rng() * 0.06 : (isThroat ? 0.20 + rng() * 0.04 : 0.21 + rng() * 0.05);
+        const lWid = isOuter ? 0.115 + rng() * 0.025 : (isThroat ? 0.092 + rng() * 0.020 : 0.098 + rng() * 0.024);
+
+        const upVec = [Math.sin(tilt) * Math.cos(ang), Math.cos(tilt), Math.sin(tilt) * Math.sin(ang)];
+        const sideAxis = [-Math.sin(ang), 0, Math.cos(ang)];
+        const yAxis = normalize3(upVec);
+        const zAxis = normalize3(cross3(sideAxis, yAxis));
+        const xAxis = normalize3(cross3(yAxis, zAxis));
+        const rot = [xAxis, yAxis, zAxis];
+        const px = rad * Math.cos(ang);
+        const pz = rad * Math.sin(ang);
+
+        const nEdge = Math.floor(cnt * 0.16);
+        const nVein = Math.floor(cnt * 0.22);
+        const veinBases = [0.16, 0.32, 0.48, 0.64, 0.80];
+
+        for (let k = 0; k < cnt; k++) {
+          let uL, vL;
+          if (k < nEdge) {
+            vL = 0.04 + rng() * 0.96;
+            uL = (rng() < 0.5 ? -1 : 1) * (0.92 + rng() * 0.08);
+          } else if (k < nEdge + nVein) {
+            if (k < nEdge + Math.floor(nVein / 3)) {
+              vL = 0.02 + rng() * 0.94;
+              uL = randn(rng) * 0.032;
+            } else {
+              const vb = veinBases[Math.floor(rng() * veinBases.length)];
+              const vt = rng() * 0.92;
+              uL = (rng() < 0.5 ? -1 : 1) * vt;
+              vL = Math.min(0.98, Math.max(0.02, vb + 0.15 * vt + randn(rng) * 0.015));
+            }
+          } else {
+            vL = Math.pow(0.03 + rng() * 0.96, 0.85);
+            uL = (rng() * 2 - 1) * 0.92;
+          }
+
+          const isEdge = Math.abs(uL) > 0.88;
+          const isVein = Math.abs(uL) < 0.07;
+          const br = isEdge ? 0.92 : (isVein ? 0.84 : 0.56);
+
+          pushPoint(
+            uL, vL, lLen, lWid,
+            1.0, 1.0, 0.28 + rng() * 0.25, rng() < 0.5 ? -1.0 : 1.0,
+            px, yPos, pz,
+            rot[0], rot[1], rot[2],
+            yAxis[0], yAxis[1], yAxis[2],
+            2, isEdge ? 1 : 0, 0.0,
+            br, rng() * Math.PI * 2, 1.8 + rng() * 1.8, 0.0
+          );
+        }
+      }
+
+      // 3. 205 Tiny 5-Petal Blossoms: 95 collar + 45 center-cone throat + 65 floating outside!
+      const nBlossoms = 205;
+      const ptsPerBl = Math.floor(PTS_BLOSSOMS / nBlossoms); // 48
+      for (let b = 0; b < nBlossoms; b++) {
+        const isConeCenter = b >= 95 && b < 140;
+        const isOutside = b >= 140;
+        let cxOpen, cyOpen, czOpen, cxClosed, cyClosed, czClosed, outNrm, bScale;
+
+        if (!isConeCenter && !isOutside) {
+          const clusterIdx = Math.floor(b / 5);
+          const cAng = clusterIdx * ((Math.PI * 2) / 19) + (clusterIdx % 2 ? 0.10 : -0.06);
+          const cRad = 0.78 + 0.07 * Math.sin(clusterIdx * 1.9);
+          const cY = 0.50 + 0.12 * Math.cos(clusterIdx * 2.1);
+          const bAng = cAng + (rng() - 0.5) * 0.32;
+          const bRad = cRad + (rng() - 0.5) * 0.20;
+          const bY = cY + (rng() - 0.5) * 0.20;
+
+          cxOpen = bRad * Math.cos(bAng);
+          cyOpen = bY;
+          czOpen = bRad * Math.sin(bAng);
+          cxClosed = bRad * 0.72 * Math.cos(bAng);
+          cyClosed = bY - 0.04;
+          czClosed = bRad * 0.72 * Math.sin(bAng);
+          outNrm = normalize3([
+            0.80 * Math.cos(bAng) + randn(rng) * 0.12,
+            0.62 + randn(rng) * 0.12,
+            0.80 * Math.sin(bAng) + randn(rng) * 0.12,
+          ]);
+          bScale = 0.040 + rng() * 0.024;
+        } else if (isConeCenter) {
+          // Nestled right inside the open center throat of the cone wrap
+          const idxC = b - 95;
+          const bAng = idxC * GOLDEN_ANGLE + rng() * 0.28;
+          const bRad = 0.18 + 0.44 * Math.sqrt((idxC + 0.5) / 45.0);
+          const bY = 0.20 + 0.24 * rng();
+          cxOpen = bRad * Math.cos(bAng);
+          cyOpen = bY;
+          czOpen = bRad * Math.sin(bAng);
+          cxClosed = cxOpen * 0.75;
+          cyClosed = cyOpen - 0.05;
+          czClosed = czOpen * 0.75;
+          outNrm = normalize3([0.75 * Math.cos(bAng), 0.65, 0.75 * Math.sin(bAng)]);
+          bScale = 0.042 + rng() * 0.024;
+        } else {
+          // Floating starry blossoms hovering gracefully outside the bouquet
+          const idxOut = b - 140;
+          const bAng = idxOut * GOLDEN_ANGLE + rng() * 0.25;
+          const bRad = 1.08 + 0.78 * Math.pow(rng(), 0.75);
+          const bY = -1.05 + 2.25 * rng();
+          cxOpen = bRad * Math.cos(bAng);
+          cyOpen = bY;
+          czOpen = bRad * Math.sin(bAng);
+          cxClosed = cxOpen * 0.78;
+          cyClosed = cyOpen - 0.08;
+          czClosed = czOpen * 0.78;
+          outNrm = normalize3([Math.cos(bAng) * 0.7, 0.55 + randn(rng) * 0.3, Math.sin(bAng) * 0.7]);
+          bScale = 0.046 + rng() * 0.036;
+        }
+
+        const rot = orthonormalBasisFromUp(outNrm);
+        const petRot = rng() * Math.PI * 2;
+        const nPet = 38;
+        const nCtr = 6;
+        const petSub = b % 3; // 0=pink, 1=cream, 2=gold
+
+        for (let k = 0; k < ptsPerBl; k++) {
+          let lx, ly, lz, roleSub, br;
+          if (k < nPet) {
+            const pid = k % 5;
+            const tTh = pid * ((Math.PI * 2) / 5) + petRot;
+            const pr = Math.sqrt(0.18 + rng() * 0.82) * bScale;
+            const angPt = tTh + randn(rng) * 0.22 * (1.0 - 0.3 * pr / bScale);
+            lx = pr * Math.cos(angPt);
+            ly = 0.24 * (pr * pr) / bScale;
+            lz = pr * Math.sin(angPt);
+            roleSub = petSub;
+            br = (isOutside ? 1.05 : (isConeCenter ? 0.98 : 0.85)) + rng() * 0.45;
+          } else if (k < nPet + nCtr) {
+            const angC = rng() * Math.PI * 2;
+            const radC = Math.sqrt(rng()) * bScale * 0.24;
+            lx = radC * Math.cos(angC);
+            ly = rng() * 0.008;
+            lz = radC * Math.sin(angC);
+            roleSub = 3;
+            br = 1.50;
+          } else {
+            lx = randn(rng) * 0.003;
+            ly = -rng() * (isOutside ? 0.06 : 0.11);
+            lz = randn(rng) * 0.003;
+            roleSub = 4;
+            br = 0.48;
+          }
+
+          const ox = rot[0][0] * lx + rot[1][0] * ly + rot[2][0] * lz + cxOpen;
+          const oy = rot[0][1] * lx + rot[1][1] * ly + rot[2][1] * lz + cyOpen;
+          const oz = rot[0][2] * lx + rot[1][2] * ly + rot[2][2] * lz + czOpen;
+
+          const lxc = k < nPet ? lx * 0.45 : lx * 0.7;
+          const lyc = k < nPet ? ly * 1.35 : ly;
+          const lzc = k < nPet ? lz * 0.45 : lz * 0.7;
+          const cx = rot[0][0] * lxc + rot[1][0] * lyc + rot[2][0] * lzc + cxClosed;
+          const cy = rot[0][1] * lxc + rot[1][1] * lyc + rot[2][1] * lzc + cyClosed;
+          const cz = rot[0][2] * lxc + rot[1][2] * lyc + rot[2][2] * lzc + czClosed;
+
+          pushPoint(
+            ox, oy, oz, 0.0,
+            2.0, 1.0, (isOutside ? 0.40 : 0.26) + rng() * 0.25, rng() < 0.5 ? -1.0 : 1.0,
+            cx, cy, cz,
+            [ox, oy, oz], outNrm, [0, 0, 0],
+            outNrm[0], outNrm[1], outNrm[2],
+            3, roleSub, 0.0,
+            br, rng() * Math.PI * 2, 2.0 + rng() * 2.5, isOutside ? 1.0 : 0.0
+          );
+        }
+      }
+
+      // 3B. 48 Drifting Glowing Loose Rose Petals Outside the Bouquet!
+      const nLoosePetals = 48;
+      const ptsPerLoose = Math.floor(PTS_PETALS / nLoosePetals); // 45
+      for (let p = 0; p < nLoosePetals; p++) {
+        const ang = p * GOLDEN_ANGLE + rng() * 0.3;
+        const rad = 1.12 + 0.75 * rng();
+        const py = -1.15 + 2.35 * rng();
+        const cx = rad * Math.cos(ang);
+        const cz = rad * Math.sin(ang);
+        const upVec = normalize3([randn(rng), 0.75 + rng() * 0.5, randn(rng)]);
+        const rot = orthonormalBasisFromUp(upVec);
+        const pScale = 0.065 + rng() * 0.035;
+        const isPinkP = p % 2 === 0;
+
+        for (let k = 0; k < ptsPerLoose; k++) {
+          const isRim = k < 18;
+          const u = isRim ? (rng() * 2 - 1) * 0.96 : (rng() * 2 - 1) * 0.90;
+          const v = isRim ? 0.90 + rng() * 0.10 : Math.pow(rng(), 0.75);
+          const wV = Math.sin(Math.PI * Math.pow(v, 0.65));
+          const lx = u * wV * pScale * 0.72;
+          const ly = (v - 0.5) * pScale * 1.15;
+          const lz = 0.28 * pScale * (1.0 - u * u) * Math.sin(Math.PI * v) - 0.16 * pScale * v * v;
+
+          const wx = rot[0][0] * lx + rot[1][0] * ly + rot[2][0] * lz + cx;
+          const wy = rot[0][1] * lx + rot[1][1] * ly + rot[2][1] * lz + py;
+          const wz = rot[0][2] * lx + rot[1][2] * ly + rot[2][2] * lz + cz;
+          const roleSub = (isPinkP ? 0 : 1) + (isRim ? 2 : 0);
+          const br = isRim ? 1.15 : 0.62;
+
+          pushPoint(
+            wx, wy, wz, 0.0,
+            2.0, 1.0, 0.42 + rng() * 0.25, rng() < 0.5 ? -1.0 : 1.0,
+            wx * 0.85, wy - 0.10, wz * 0.85,
+            [wx, wy, wz], upVec, [0, 0, 0],
+            upVec[0], upVec[1], upVec[2],
+            4, roleSub, 0.0,
+            br, rng() * Math.PI * 2, 1.8 + rng() * 2.2, 1.0
+          );
+        }
+      }
+
+      // 4. Cone Paper Wrap (typeId = 3)
+      const nBodyW = Math.floor(PTS_WRAP * 0.80);
+      const nRimW = Math.floor(PTS_WRAP * 0.14);
+      for (let k = 0; k < PTS_WRAP; k++) {
+        let s, th;
+        const isRim = k >= nBodyW && k < nBodyW + nRimW;
+        const isPleat = k >= nBodyW + nRimW;
+        if (!isRim && !isPleat) {
+          s = Math.pow(rng(), 0.72);
+          th = rng() * Math.PI * 2;
+        } else if (isRim) {
+          s = 0.968 + rng() * 0.032;
+          th = rng() * Math.PI * 2;
+        } else {
+          const pIdx = Math.floor(rng() * 7);
+          s = 0.28 + rng() * 0.72;
+          th = pIdx * ((Math.PI * 2) / 7) - 0.07 * s + randn(rng) * 0.032;
+        }
+
+        const above = Math.max(0.0, (s - 0.38) / 0.62);
+        const below = Math.max(0.0, (0.38 - s) / 0.38);
+        const rBase = 0.175 + 0.63 * Math.pow(above, 0.86) + 0.22 * Math.pow(below, 1.35);
+        const pleats = 0.034 * Math.pow(above, 1.15) * Math.cos(7.0 * th + 0.5 * s) + 0.015 * below * Math.cos(7.0 * th);
+        const r = rBase + pleats;
+        const backLift = 0.12 * Math.pow(above, 1.35) * (-Math.sin(th));
+        const scallop = 0.024 * Math.pow(above, 1.6) * Math.cos(7.0 * th);
+        const y = -1.30 + 1.69 * s + backLift + scallop;
+        const x = r * Math.cos(th);
+        const z = r * Math.sin(th);
+        const nrm = normalize3([Math.cos(th), -0.35, Math.sin(th)]);
+
+        const roleSub = isRim ? 1 : (isPleat ? 2 : 0);
+        const ridgeGlow = Math.pow(Math.max(0.0, Math.cos(7.0 * th + 0.5 * s)), 3.0);
+        let br = 0.58 + 0.36 * above + 0.20 * ridgeGlow + 0.22 * below;
+        if (s < 0.035) br = 0.92;
+        if (isRim) br = 1.24;
+        if (isPleat) br = 0.82;
+
+        pushPoint(
+          x, y, z, 0.0,
+          3.0, 1.0, rng() * 0.22, rng() < 0.5 ? -1.0 : 1.0,
+          x, y, z,
+          [1, 0, 0], [0, 1, 0], [0, 0, 1],
+          nrm[0], nrm[1], nrm[2],
+          5, roleSub, 0.0,
+          br, rng() * Math.PI * 2, 1.4 + rng() * 1.6, 0.0
+        );
+      }
+
+      // 5. White Ribbon Bow with Two Hanging Tails (typeId = 4)
+      const nBand = Math.floor(PTS_RIBBON * 0.18);
+      const nKnot = Math.floor(PTS_RIBBON * 0.11);
+      const nLoops = Math.floor(PTS_RIBBON * 0.39);
+      const nTails = PTS_RIBBON - nBand - nKnot - nLoops;
+      const waistY = -0.66;
+      const waistR = 0.178;
+
+      for (let k = 0; k < nBand; k++) {
+        const th = rng() * Math.PI * 2;
+        const w = rng() * 2 - 1;
+        const rB = waistR + 0.008 * (1.0 - w * w);
+        const br = Math.abs(w) > 0.78 ? 1.05 : 0.68;
+        pushPoint(
+          rB * Math.cos(th), waistY + 0.032 * w, rB * Math.sin(th), 0.0,
+          4.0, 1.0, 0.14 + rng() * 0.24, rng() < 0.5 ? -1.0 : 1.0,
+          0, 0, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1],
+          Math.cos(th), 0, Math.sin(th),
+          6, 0, 0.0,
+          br, rng() * Math.PI * 2, 1.6 + rng() * 1.8, 0.0
+        );
+      }
+
+      for (let k = 0; k < nKnot; k++) {
+        const uk = rng() * 2 - 1;
+        const vk = rng() * 2 - 1;
+        const xk = 0.054 * uk;
+        const yk = waistY + 0.048 * vk * Math.sqrt(Math.max(0, 1 - 0.35 * uk * uk));
+        const zk = (waistR + 0.028) + 0.044 * Math.sqrt(Math.max(0, 1 - 0.75 * uk * uk)) * (1 - 0.35 * vk * vk);
+        const br = 0.95 + (Math.abs(uk) > 0.75 ? 0.35 : 0.0);
+        pushPoint(
+          xk, yk, zk, 0.0,
+          4.0, 1.0, 0.14 + rng() * 0.24, rng() < 0.5 ? -1.0 : 1.0,
+          0, 0, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1],
+          0, 0, 1,
+          6, 0, 0.0,
+          br, rng() * Math.PI * 2, 1.6 + rng() * 1.8, 0.0
+        );
+      }
+
+      for (let side = 0; side < 2; side++) {
+        const signX = side === 0 ? -1.0 : 1.0;
+        const cnt = side === 0 ? Math.floor(nLoops / 2) : nLoops - Math.floor(nLoops / 2);
+        for (let k = 0; k < cnt; k++) {
+          const t = rng() * Math.PI * 2;
+          const rw = rng() * 2 - 1;
+          const w = rng() < 0.35 ? Math.sign(rw) * (0.84 + rng() * 0.16) : rw;
+          const sinT = Math.sin(t);
+          const cosT = Math.cos(t);
+          const reach = 0.5 * (1.0 - cosT);
+          const cx = signX * (0.04 + 0.38 * reach);
+          const cy = waistY + 0.142 * sinT * Math.pow(Math.max(0, reach), 0.55) + 0.025 * reach;
+          const cz = (waistR + 0.036) + 0.092 * Math.sin(0.5 * t) * (1.0 - 0.32 * reach);
+          const halfW = 0.018 + 0.062 * Math.pow(Math.max(0, reach), 0.65);
+          const wy = w * halfW * (0.78 + 0.22 * cosT);
+          const wz = w * halfW * 0.58 * sinT;
+          const br = Math.abs(w) > 0.80 ? 1.32 : 0.78;
+          pushPoint(
+            cx, cy + wy, cz + wz, 0.0,
+            4.0, 1.0, 0.14 + rng() * 0.24, rng() < 0.5 ? -1.0 : 1.0,
+            0, 0, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1],
+            0, 0, 1,
+            6, 0, 0.0,
+            br, rng() * Math.PI * 2, 1.6 + rng() * 1.8, 0.0
+          );
+        }
+      }
+
+      for (let side = 0; side < 2; side++) {
+        const signX = side === 0 ? -1.0 : 1.0;
+        const cnt = side === 0 ? Math.floor(nTails / 2) : nTails - Math.floor(nTails / 2);
+        for (let k = 0; k < cnt; k++) {
+          const rw = rng() * 2 - 1;
+          const w = rng() < 0.34 ? Math.sign(rw) * (0.84 + rng() * 0.16) : rw;
+          const maxLen = 0.90 + 0.10 * Math.abs(w);
+          let st = rng() * maxLen;
+          if (rng() < 0.08) st = maxLen * (0.97 + rng() * 0.03);
+          const cx = signX * (0.04 + 0.22 * Math.pow(Math.max(0, st), 0.85) + 0.042 * Math.sin(3.6 * st + (signX < 0 ? 0.0 : 0.7)));
+          const cy = waistY - 0.60 * st;
+          const cz = (waistR + 0.038) + 0.070 * Math.sin(2.4 * st) + 0.048 * st;
+          const halfW = 0.030 + 0.040 * Math.pow(Math.max(0, st), 0.75);
+          const twist = 0.35 * signX * Math.sin(2.5 * st);
+          const wx = w * halfW * Math.cos(twist);
+          const wz = w * halfW * Math.sin(twist);
+          const isEdge = Math.abs(w) > 0.82 || st > maxLen * 0.95;
+          pushPoint(
+            cx + wx, cy, cz + wz, st,
+            4.0, 1.0, 0.14 + rng() * 0.24, rng() < 0.5 ? -1.0 : 1.0,
+            0, 0, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1],
+            0, 0, 1,
+            6, 0, 0.0,
+            isEdge ? 1.32 : 0.78, rng() * Math.PI * 2, 1.6 + rng() * 1.8, 1.0
+          );
+        }
+      }
+
+      // 6. Two Spiral Strings of Fairy Lights (typeId = 5)
+      const nPerStrand = Math.floor(PTS_LIGHTS / 2);
+      const nBulbs = 32;
+      const ptsPerBulb = 38;
+      const nWire = nPerStrand - nBulbs * ptsPerBulb;
+
+      function spiralPoint(s, offset) {
+        const th = offset + 2.40 * Math.PI * 2 * s;
+        const y = -1.16 + 1.66 * s;
+        const above = Math.max(0, (s - 0.30) / 0.70);
+        const below = Math.max(0, (0.30 - s) / 0.30);
+        let r = 0.21 + 0.64 * Math.pow(above, 0.86) + 0.16 * Math.pow(below, 1.35) + 0.042;
+        r += 0.018 * Math.sin(th * 2.0 + s * 4.0);
+        return {
+          xyz: [r * Math.cos(th), y, r * Math.sin(th)],
+          nrm: [Math.cos(th), 0, Math.sin(th)],
+        };
+      }
+
+      for (let stIdx = 0; stIdx < 2; stIdx++) {
+        const offset = stIdx * Math.PI;
+        for (let k = 0; k < nWire; k++) {
+          const sp = spiralPoint(rng(), offset);
+          pushPoint(
+            sp.xyz[0] + randn(rng) * 0.0035, sp.xyz[1] + randn(rng) * 0.0035, sp.xyz[2] + randn(rng) * 0.0035, 0.0,
+            5.0, 1.0, 0.25 + rng() * 0.25, rng() < 0.5 ? -1.0 : 1.0,
+            0, 0, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1],
+            sp.nrm[0], sp.nrm[1], sp.nrm[2],
+            7, 0, 0.0,
+            0.65 + rng() * 0.30, rng() * Math.PI * 2, 1.5 + rng() * 1.5, 0.0
+          );
+        }
+        for (let b = 0; b < nBulbs; b++) {
+          const sB = 0.03 + (0.95 * b) / (nBulbs - 1) + (rng() - 0.5) * 0.012;
+          const sp = spiralPoint(sB, offset);
+          const bPhase = rng() * Math.PI * 2;
+          const bSpeed = 2.6 + rng() * 3.0;
+          for (let k = 0; k < ptsPerBulb; k++) {
+            const dir = normalize3([randn(rng), randn(rng), randn(rng)]);
+            const isInner = k < 14;
+            const rad = isInner ? rng() * 0.011 : 0.011 + rng() * 0.020;
+            pushPoint(
+              sp.xyz[0] + dir[0] * rad, sp.xyz[1] + dir[1] * rad, sp.xyz[2] + dir[2] * rad, 0.0,
+              5.0, 1.0, 0.25 + rng() * 0.25, rng() < 0.5 ? -1.0 : 1.0,
+              0, 0, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1],
+              sp.nrm[0], sp.nrm[1], sp.nrm[2],
+              7, isInner ? 1 : 2, 0.0,
+              isInner ? 2.45 : 0.85, bPhase, bSpeed, 1.0
+            );
+          }
+        }
+      }
+
+      const { codePos, codeCol } = sampleCodePixelOrigins(TOTAL_BOUQUET, rng, window.innerWidth, window.innerHeight);
+
+      // 7. Falling Snowflakes & Ambient Sparkles
+      const snowPos0 = new Float32Array(PTS_SNOW * 3);
+      const snowCol = new Float32Array(PTS_SNOW * 3);
+      const snowMeta = new Float32Array(PTS_SNOW * 4);
+      const snowInfo = new Float32Array(PTS_SNOW * 2);
+      const sSub = new Uint8Array(PTS_SNOW);
+
+      const nCrystals = 36;
+      const ptsPerCrystal = 42;
+      const nMotes = 950;
+      const nSparkles = PTS_SNOW - nCrystals * ptsPerCrystal - nMotes;
+
+      let sPtr = 0;
+      function pushSnow(x, y, z, subCol, br, fallV, driftP, twP, twS, isSp) {
+        const i3 = sPtr * 3;
+        const i4 = sPtr * 4;
+        const i2 = sPtr * 2;
+        snowPos0[i3] = x; snowPos0[i3 + 1] = y; snowPos0[i3 + 2] = z;
+        sSub[sPtr] = subCol;
+        evaluateRoleRgb(8, subCol, 0.0, PALETTE, snowCol, null, i3);
+        snowMeta[i4] = br; snowMeta[i4 + 1] = fallV; snowMeta[i4 + 2] = driftP; snowMeta[i4 + 3] = twP;
+        snowInfo[i2] = twS; snowInfo[i2 + 1] = isSp;
+        sPtr++;
+      }
+
+      const armPattern = [
+        [0.0, 0.0, 0.0], [0.25, 0.0, 0.0], [0.50, 0.0, 0.0], [0.75, 0.0, 0.0],
+        [1.00, 0.0, 0.0], [0.62, 0.65, 0.22], [0.62, -0.65, 0.22],
+      ];
+
+      for (let c = 0; c < nCrystals; c++) {
+        const cx = (rng() * 2 - 1) * 1.95;
+        const cy = (rng() * 2 - 1) * 2.5;
+        const cz = -1.7 + rng() * 4.1;
+        const cSize = 0.032 + rng() * 0.034;
+        const fallV = 0.14 + rng() * 0.14;
+        const driftP = rng() * Math.PI * 2;
+        const twP = rng() * Math.PI * 2;
+        const twS = 1.8 + rng() * 2.2;
+        const br = 0.85 + rng() * 0.45;
+        const rot = orthonormalBasisFromUp([(rng() - 0.5) * 0.85, (rng() - 0.5) * 0.7, 1.0]);
+        const baseRot = rng() * (Math.PI / 3);
+
+        for (let arm = 0; arm < 6; arm++) {
+          const ath = arm * (Math.PI / 3) + baseRot;
+          for (let q = 0; q < 7; q++) {
+            const [pa, ba, bo] = armPattern[q];
+            const lx = cSize * (pa * Math.cos(ath) + bo * Math.cos(ath + ba));
+            const lz = cSize * (pa * Math.sin(ath) + bo * Math.sin(ath + ba));
+            const wx = rot[0][0] * lx + rot[2][0] * lz + cx;
+            const wy = rot[0][1] * lx + rot[2][1] * lz + cy;
+            const wz = rot[0][2] * lx + rot[2][2] * lz + cz;
+            pushSnow(wx, wy, wz, 0, br, fallV, driftP, twP, twS, 0.0);
+          }
+        }
+      }
+
+      for (let k = 0; k < nMotes; k++) {
+        pushSnow(
+          (rng() * 2 - 1) * 2.4, (rng() * 2 - 1) * 2.7, -2.0 + rng() * 4.8,
+          0, 0.45 + rng() * 0.85, 0.12 + rng() * 0.20,
+          rng() * Math.PI * 2, rng() * Math.PI * 2, 1.6 + rng() * 2.8, 0.0
+        );
+      }
+
+      for (let k = 0; k < nSparkles; k++) {
+        const sr = Math.pow(0.18 + rng() * 0.82, 0.72) * 1.65;
+        const sth = rng() * Math.PI * 2;
+        const sy = -1.85 + rng() * 3.5;
+        const pick = k % 3;
+        pushSnow(
+          sr * Math.cos(sth), sy, sr * Math.sin(sth),
+          pick + 1, 0.65 + rng() * 1.15, -0.07 + rng() * 0.05,
+          rng() * Math.PI * 2, rng() * Math.PI * 2, 3.0 + rng() * 4.2, 1.0
+        );
+      }
+
+      // 8. DNA Double-Helix Swirl Geometry for Golden Shift (17.8 - 20.8s)
+      const nStrandPts = 1800;
+      const nRungs = 22;
+      const ptsPerRung = 90;
+      const PTS_DNA = nStrandPts * 2 + nRungs * ptsPerRung;
+      const dnaParam = new Float32Array(PTS_DNA * 4);
+      const dnaMeta = new Float32Array(PTS_DNA * 4);
+      let dPtr = 0;
+
+      function pushDna(s, strandOff, rungT, isRung, jx, jy, ph, br) {
+        const i4 = dPtr * 4;
+        dnaParam[i4] = s; dnaParam[i4 + 1] = strandOff; dnaParam[i4 + 2] = rungT; dnaParam[i4 + 3] = isRung;
+        dnaMeta[i4] = jx; dnaMeta[i4 + 1] = jy; dnaMeta[i4 + 2] = ph; dnaMeta[i4 + 3] = br;
+        dPtr++;
+      }
+
+      for (let strand = 0; strand < 2; strand++) {
+        const off = strand * Math.PI;
+        for (let k = 0; k < nStrandPts; k++) {
+          const s = rng();
+          const isRibbonCore = k < nStrandPts * 0.45;
+          const jx = randn(rng) * (isRibbonCore ? 0.010 : 0.026);
+          const jy = randn(rng) * (isRibbonCore ? 0.010 : 0.024);
+          pushDna(s, off, 0.0, 0.0, jx, jy, rng() * Math.PI * 2, isRibbonCore ? 1.65 : 0.72);
+        }
+      }
+
+      for (let r = 0; r < nRungs; r++) {
+        const s = 0.05 + (0.90 * r) / (nRungs - 1);
+        for (let k = 0; k < ptsPerRung; k++) {
+          const rungT = (rng() * 2.0 - 1.0) * 0.98;
+          const isNode = Math.abs(rungT) > 0.80 || Math.abs(rungT) < 0.08;
+          pushDna(s, 0.0, rungT, 1.0, randn(rng) * 0.008, randn(rng) * 0.008, rng() * Math.PI * 2, isNode ? 1.45 : 0.78);
+        }
+      }
+
+      // 9. Falling Flowers & Curled Petals During Transition (38 flowers x 44 + 44 petals x 35 = 3,212)
+      const fallLocal = new Float32Array(PTS_FALL * 3);
+      const fallCenter = new Float32Array(PTS_FALL * 3);
+      const fallCol = new Float32Array(PTS_FALL * 3);
+      const fallMeta = new Float32Array(PTS_FALL * 4); // fallV, spinSpeed, swayPhase, br
+      const fRole = new Uint8Array(PTS_FALL);
+      const fSub = new Uint8Array(PTS_FALL);
+
+      let fPtr = 0;
+      function pushFall(lx, ly, lz, cx, cy, cz, roleId, roleSub, fallV, spinSp, swayP, br) {
+        const i3 = fPtr * 3;
+        const i4 = fPtr * 4;
+        fallLocal[i3] = lx; fallLocal[i3 + 1] = ly; fallLocal[i3 + 2] = lz;
+        fallCenter[i3] = cx; fallCenter[i3 + 1] = cy; fallCenter[i3 + 2] = cz;
+        fRole[fPtr] = roleId; fSub[fPtr] = roleSub;
+        evaluateRoleRgb(roleId, roleSub, 0.5, PALETTE, fallCol, null, i3);
+        fallMeta[i4] = fallV; fallMeta[i4 + 1] = spinSp; fallMeta[i4 + 2] = swayP; fallMeta[i4 + 3] = br;
+        fPtr++;
+      }
+
+      // 38 falling 5-petal starry flowers
+      for (let f = 0; f < 38; f++) {
+        const cx = (rng() * 2 - 1) * 2.25;
+        const cy = (rng() * 2 - 1) * 2.4;
+        const cz = -1.1 + rng() * 3.2;
+        const fScale = 0.068 + rng() * 0.048;
+        const fallV = 0.36 + rng() * 0.32;
+        const spinSp = (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 1.8);
+        const swayP = rng() * Math.PI * 2;
+        const petSub = f % 3;
+        const rot = orthonormalBasisFromUp([randn(rng) * 0.5, 0.7, randn(rng) * 0.5 + 0.5]);
+
+        for (let k = 0; k < 44; k++) {
+          let lx, ly, lz, rId, rSub, br;
+          if (k < 38) {
+            const pid = k % 5;
+            const tTh = pid * ((Math.PI * 2) / 5);
+            const pr = Math.sqrt(0.20 + rng() * 0.80) * fScale;
+            const angPt = tTh + randn(rng) * 0.22 * (1.0 - 0.3 * pr / fScale);
+            lx = pr * Math.cos(angPt);
+            ly = 0.24 * (pr * pr) / fScale;
+            lz = pr * Math.sin(angPt);
+            rId = 3; rSub = petSub; br = 1.08 + rng() * 0.45;
+          } else {
+            const angC = rng() * Math.PI * 2;
+            const radC = Math.sqrt(rng()) * fScale * 0.24;
+            lx = radC * Math.cos(angC); ly = rng() * 0.008; lz = radC * Math.sin(angC);
+            rId = 3; rSub = 3; br = 1.65;
+          }
+          const rx = rot[0][0] * lx + rot[1][0] * ly + rot[2][0] * lz;
+          const ry = rot[0][1] * lx + rot[1][1] * ly + rot[2][1] * lz;
+          const rz = rot[0][2] * lx + rot[1][2] * ly + rot[2][2] * lz;
+          pushFall(rx, ry, rz, cx, cy, cz, rId, rSub, fallV, spinSp, swayP, br);
+        }
+      }
+
+      // 44 falling curled rose petals
+      for (let p = 0; p < 44; p++) {
+        const cx = (rng() * 2 - 1) * 2.30;
+        const cy = (rng() * 2 - 1) * 2.4;
+        const cz = -1.2 + rng() * 3.4;
+        const pScale = 0.078 + rng() * 0.044;
+        const fallV = 0.32 + rng() * 0.28;
+        const spinSp = (rng() < 0.5 ? -1 : 1) * (1.4 + rng() * 2.1);
+        const swayP = rng() * Math.PI * 2;
+        const isPinkP = p % 2 === 0;
+        const rot = orthonormalBasisFromUp([randn(rng) * 0.7, 0.8, randn(rng) * 0.7]);
+
+        for (let k = 0; k < 35; k++) {
+          const isRim = k < 14;
+          const u = isRim ? (rng() * 2 - 1) * 0.96 : (rng() * 2 - 1) * 0.90;
+          const v = isRim ? 0.90 + rng() * 0.10 : Math.pow(rng(), 0.75);
+          const wV = Math.sin(Math.PI * Math.pow(v, 0.65));
+          const lx = u * wV * pScale * 0.72;
+          const ly = (v - 0.5) * pScale * 1.15;
+          const lz = 0.28 * pScale * (1.0 - u * u) * Math.sin(Math.PI * v) - 0.16 * pScale * v * v;
+          const rx = rot[0][0] * lx + rot[1][0] * ly + rot[2][0] * lz;
+          const ry = rot[0][1] * lx + rot[1][1] * ly + rot[2][1] * lz;
+          const rz = rot[0][2] * lx + rot[1][2] * ly + rot[2][2] * lz;
+          const roleSub = (isPinkP ? 0 : 1) + (isRim ? 2 : 0);
+          pushFall(rx, ry, rz, cx, cy, cz, 4, roleSub, fallV, spinSp, swayP, isRim ? 1.25 : 0.75);
+        }
+      }
+
+      return {
+        bouquetCount: TOTAL_BOUQUET,
+        snowCount: PTS_SNOW,
+        dnaCount: PTS_DNA,
+        fallCount: PTS_FALL,
+        aParam, aExtra, aAnchorPos, aAnchorRot0, aAnchorRot1, aAnchorRot2,
+        aNormal, aBaseCol, aRimCol, aMeta,
+        bRole, bSub, bMix,
+        aCodePos: codePos,
+        aCodeCol: codeCol,
+        snowPos0, snowCol, snowMeta, snowInfo, sSub,
+        dnaParam, dnaMeta,
+        fallLocal, fallCenter, fallCol, fallMeta, fRole, fSub,
+      };
+    }
+
+    // =========================================================================
+    // WebGL2 Shaders — Colour-Shifting Transition & Outer Floating Flowers
+    // =========================================================================
+    function createShader(gl, type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        throw new Error("Shader compile error:\n" + gl.getShaderInfoLog(sh));
+      }
+      return sh;
+    }
+
+    function createProgram(gl, vsSrc, fsSrc) {
+      const prog = gl.createProgram();
+      gl.attachShader(prog, createShader(gl, gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(prog, createShader(gl, gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error("Program link error:\n" + gl.getProgramInfoLog(prog));
+      }
+      return prog;
+    }
+
+    const BOUQUET_VS = `#version 300 es
+      precision highp float;
+
+      layout(location = 0) in vec4 aParam;
+      layout(location = 1) in vec4 aExtra;
+      layout(location = 2) in vec3 aAnchorPos;
+      layout(location = 3) in vec3 aAnchorRot0;
+      layout(location = 4) in vec3 aAnchorRot1;
+      layout(location = 5) in vec3 aAnchorRot2;
+      layout(location = 6) in vec3 aNormal;
+      layout(location = 7) in vec3 aBaseCol;
+      layout(location = 8) in vec3 aRimCol;
+      layout(location = 9) in vec4 aMeta;
+      layout(location = 10) in vec2 aCodePos;
+      layout(location = 11) in vec3 aCodeCol;
+
+      uniform float uTime;
+      uniform float uBloom;
+      uniform float uCodeParticlesVis;
+      uniform float uPaletteShift;
+      uniform float uTransShift;
+      uniform vec3 uCamPos;
+      uniform vec3 uCamRight;
+      uniform vec3 uCamUp;
+      uniform vec3 uCamFwd;
+      uniform float uFovTan;
+      uniform float uAspect;
+      uniform float uFocusDist;
+      uniform float uDofStrength;
+      uniform float uPixelHeight;
+      uniform vec4 uCodeBoxNdc;
+      uniform vec3 uShiftGold;
+      uniform vec3 uShiftOrange;
+
+      out vec3 vColor;
+      out float vSoftness;
+
+      float sstep(float e0, float e1, float x) {
+        float t = clamp((x - e0) / max(e1 - e0, 1e-6), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+      }
+
+      float frontShade(vec3 nrm, vec3 viewDir, float backFloor) {
+        float nd = dot(nrm, viewDir);
+        return clamp(backFloor + (1.0 - backFloor) * sstep(-0.25, 0.65, nd), backFloor, 1.05);
+      }
+
+      void main() {
+        if (uCodeParticlesVis <= 0.001) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        float typeId = aExtra.x;
+        float scale = aExtra.y;
+        float delay = aExtra.z;
+        float swirlDir = aExtra.w;
+
+        vec3 targetPos = aParam.xyz;
+        vec3 targetCol = aBaseCol;
+        float targetBr = aMeta.x;
+        vec3 viewDir = normalize(uCamPos);
+
+        if (typeId < 0.5) {
+          bool isOuterFloat = aMeta.w > 1.5;
+          bool isCore = (aMeta.w > 0.5 && aMeta.w < 1.5) || aMeta.w > 2.5;
+          if (isCore) {
+            vec3 loc = aParam.xyz;
+            targetPos = aAnchorRot0 * loc.x + aAnchorRot1 * loc.y + aAnchorRot2 * loc.z + aAnchorPos;
+            targetBr *= frontShade(aAnchorRot1, viewDir, 0.38);
+          } else {
+            float u = aParam.x;
+            float v = clamp(aParam.y, 0.0, 1.0);
+            float sp = clamp(aParam.z, 0.0, 1.0);
+            float phi = aParam.w;
+
+            float bp = clamp(uBloom * 1.28 - (1.0 - sp) * 0.28, 0.0, 1.0);
+            bp = bp * bp * (3.0 - 2.0 * bp);
+
+            float r0 = scale * (0.045 + 0.16 * pow(sp, 1.15) + 0.09 * bp * sp);
+            float alphaClosed = 0.08 + 0.20 * sp;
+            float alphaOpen = 0.18 + 1.02 * pow(sp, 0.88);
+            float alpha = mix(alphaClosed, alphaOpen, bp);
+
+            float vCap = v * (1.0 - 0.22 * u * u);
+            float wV = pow(clamp(vCap, 0.0, 1.0), 0.44) * (0.50 + 0.50 * sin(1.5707963 * clamp(vCap, 0.0, 1.0)));
+            float arcSpan = (1.08 - 0.34 * sp) * (0.85 + 0.20 * bp);
+            float theta = phi + u * wV * arcSpan;
+
+            float lenP = scale * (0.56 + 0.52 * pow(sp, 0.85));
+            float dist = vCap * lenP;
+            float cupR = scale * 0.11 * sin(3.14159265 * vCap) * (1.0 - 0.75 * u * u) * (0.35 + 0.65 * sp);
+            float curlT = max(0.0, (vCap - 0.54) / 0.46);
+            float curl = scale * (0.03 + 0.25 * bp * pow(sp, 0.62)) * (curlT * curlT) * (0.72 + 0.28 * u * u);
+            float ruffle = scale * 0.016 * sp * bp * (vCap * vCap) * cos(7.85398 * u + 1.4 * sp);
+
+            float rCyl = r0 + dist * sin(alpha) + cupR + 0.88 * curl + ruffle;
+            float yLoc = dist * cos(alpha) - 0.92 * curl + 0.03 * scale * sp * (1.0 - vCap);
+            vec3 loc = vec3(rCyl * cos(theta), yLoc, rCyl * sin(theta));
+            targetPos = aAnchorRot0 * loc.x + aAnchorRot1 * loc.y + aAnchorRot2 * loc.z + aAnchorPos;
+
+            vec3 nLoc = vec3(cos(theta) * 0.82, 0.56, sin(theta) * 0.82);
+            vec3 wNrm = normalize(aAnchorRot0 * nLoc.x + aAnchorRot1 * nLoc.y + aAnchorRot2 * nLoc.z);
+            float rimBlend = sstep(0.86, 1.0, v) * (0.35 + 0.65 * uBloom);
+            targetCol = mix(aBaseCol, aRimCol, rimBlend);
+            targetBr *= frontShade(wNrm, viewDir, 0.38) * (0.85 + 0.20 * uBloom);
+          }
+          if (isOuterFloat) {
+            float bobPhase = aAnchorPos.x * 3.1 + aAnchorPos.z * 2.7;
+            targetPos.y += 0.055 * sin(uTime * 0.95 + bobPhase);
+            targetPos.x += 0.035 * cos(uTime * 0.65 + bobPhase);
+          }
+        } else if (typeId < 1.5) {
+          float u = aParam.x;
+          float v = clamp(aParam.y, 0.0, 1.0);
+          float lLen = aParam.z;
+          float lWid = aParam.w;
+          float openF = 0.35 + 0.65 * sstep(0.0, 1.0, uBloom);
+          float wProf = pow(max(0.0, sin(3.14159265 * pow(v, 0.52))), 0.68) * (1.0 - 0.14 * v);
+          float sway = 0.022 * lLen * sin(3.14159265 * v);
+          float xLoc = u * wProf * lWid * (0.72 + 0.28 * openF) + sway;
+          float arch = -0.14 * openF * pow(v, 1.8) + 0.028 * abs(u) * wProf;
+          float yLoc = v * lLen * (0.82 + 0.18 * openF);
+          float zLoc = arch + 0.06 * (1.0 - openF) * v;
+          targetPos = aAnchorRot0 * xLoc + aAnchorRot1 * yLoc + aAnchorRot2 * zLoc + aAnchorPos;
+          targetBr *= frontShade(aNormal, viewDir, 0.35);
+        } else if (typeId < 2.5) {
+          float bl = sstep(0.0, 1.0, uBloom);
+          targetPos = mix(aAnchorPos, aAnchorRot0, bl);
+          if (aMeta.w > 0.5) {
+            // Outer floating tiny blossoms & drifting rose petals gently sway
+            float fP = aAnchorRot0.x * 2.5 + aAnchorRot0.y * 1.9 + aAnchorRot0.z * 2.1;
+            targetPos.y += 0.065 * sin(uTime * 1.05 + fP);
+            targetPos.x += 0.045 * cos(uTime * 0.72 + fP);
+            targetPos.z += 0.040 * sin(uTime * 0.80 + fP);
+            targetBr *= 0.88 + 0.22 * sin(uTime * 1.8 + fP);
+          } else {
+            targetBr *= frontShade(aNormal, viewDir, 0.35) * (0.72 + 0.36 * bl);
+          }
+        } else if (typeId < 3.5) {
+          float topFade = 1.0 - 0.72 * sstep(0.50, 0.92, viewDir.y);
+          targetBr *= frontShade(aNormal, viewDir, 0.22) * topFade;
+        } else if (typeId < 4.5) {
+          if (aMeta.w > 0.5) {
+            float st = aParam.w;
+            float sway = 0.022 * st * sin(1.9 * uTime + 2.5 * st);
+            targetPos.x += sway;
+            targetPos.z += 0.5 * sway;
+          }
+          targetBr *= frontShade(aNormal, viewDir, 0.20) * (1.0 - 0.96 * sstep(0.42, 0.84, viewDir.y));
+        } else {
+          float liTw = 0.56 + 0.54 * pow(0.5 + 0.5 * sin(uTime * aMeta.z + aMeta.y), 2.0);
+          targetBr = aMeta.x * liTw * frontShade(aNormal, viewDir, 0.22);
+        }
+
+        if (typeId < 4.5) {
+          float tw = 0.84 + 0.20 * sin(uTime * aMeta.z + aMeta.y);
+          targetBr *= tw;
+        }
+
+        if (uPaletteShift > 0.001) {
+          // DNA-synchronized helical swirl wave through the bouquet & outer flowers during golden shift
+          float helAng = uPaletteShift * ((typeId < 2.5 && aMeta.w > 0.5) ? 0.52 : 0.14) * sin(targetPos.y * 3.4 - uTime * 4.4);
+          float hc = cos(helAng);
+          float hs = sin(helAng);
+          targetPos = vec3(targetPos.x * hc - targetPos.z * hs, targetPos.y + 0.05 * uPaletteShift * sin(uTime * 3.6 + targetPos.x * 2.5), targetPos.x * hs + targetPos.z * hc);
+
+          float yNorm = clamp((targetPos.y + 1.32) / 2.25, 0.0, 1.0);
+          float localShift = clamp(uPaletteShift * (0.88 + 0.24 * sin(yNorm * 3.14159 + uTime * 2.4)), 0.0, 1.0);
+          float lum = dot(targetCol * targetBr, vec3(0.299, 0.587, 0.114));
+          float hMix = 0.5 + 0.5 * sin(yNorm * 4.5 + targetPos.x * 2.0);
+          vec3 goldTarget = mix(uShiftGold, uShiftOrange, hMix) * (lum * 1.48 + 0.02);
+          targetCol = mix(targetCol * targetBr, goldTarget, localShift);
+          targetBr = 1.0;
+        } else {
+          targetCol *= targetBr;
+        }
+
+        // Full-screen IDE pixel origin in world focal plane
+        float ndcX = uCodeBoxNdc.x + aCodePos.x * uCodeBoxNdc.z;
+        float ndcY = uCodeBoxNdc.y + aCodePos.y * uCodeBoxNdc.w;
+        vec3 codeWorld = uCamPos
+          + uCamFwd * uFocusDist
+          + uCamRight * (ndcX * uAspect * uFocusDist * uFovTan)
+          + uCamUp * (ndcY * uFocusDist * uFovTan);
+
+        // Radial + spiral wave lift-off
+        vec2 codeDelta = aCodePos - vec2(-0.04, 0.04);
+        float radial = clamp(length(codeDelta) * 0.72, 0.0, 1.0);
+        float spiralAngle = atan(codeDelta.y, codeDelta.x);
+        float spiralWave = 0.5 + 0.5 * sin(spiralAngle * 2.0 - radial * 5.0);
+
+        float tStart = 4.65 + 0.78 * radial + 0.36 * spiralWave;
+        if (typeId > 3.5 && typeId < 4.5) tStart += 0.55;
+        else if (typeId < 2.5 || typeId > 4.5) tStart += 0.95;
+        float dur = 2.85 + delay * 1.05;
+        float rawU = clamp((uTime - tStart) / dur, 0.0, 1.0);
+        float eased = rawU * rawU * rawU * (rawU * (rawU * 6.0 - 15.0) + 10.0);
+
+        float burst = sin(3.14159265 * rawU);
+        float swirlAng = swirlDir * 4.2 * (1.0 - eased) * burst + 1.15 * burst * cos(radial * 4.0);
+        float ca = cos(swirlAng);
+        float sa = sin(swirlAng);
+
+        vec3 midPos = mix(codeWorld, targetPos, eased);
+        float floatWave = 0.28 * burst * (0.5 + 0.5 * sin(aCodePos.x * 5.5 + uTime * 2.4 + aMeta.y));
+        vec3 swirled = vec3(
+          midPos.x * ca - midPos.z * sa,
+          midPos.y + floatWave + 0.24 * burst * (0.3 + delay),
+          midPos.x * sa + midPos.z * ca
+        );
+        float settleMix = sstep(0.0, 0.92, eased);
+        vec3 worldPos = mix(swirled, targetPos, settleMix);
+
+        // Multi-stage Colour Shift DURING transition:
+        // Electric Cyan/Ice -> Radiant Violet/Magenta -> Molten Gold/Amber -> Final Bouquet Colors!
+        float huePhase = fract(0.55 + rawU * 0.95 + spiralWave * 0.35 + radial * 0.22);
+        vec3 colCyan   = vec3(0.28, 0.85, 1.00);
+        vec3 colViolet = vec3(0.75, 0.22, 1.00);
+        vec3 colGold   = uShiftGold * 1.15;
+        vec3 colOrange = uShiftOrange * 1.20;
+        vec3 colRose   = vec3(1.00, 0.24, 0.58);
+
+        vec3 transSpectrum = colCyan;
+        if (huePhase < 0.25) transSpectrum = mix(colCyan, colViolet, huePhase * 4.0);
+        else if (huePhase < 0.50) transSpectrum = mix(colViolet, colRose, (huePhase - 0.25) * 4.0);
+        else if (huePhase < 0.75) transSpectrum = mix(colRose, colOrange, (huePhase - 0.50) * 4.0);
+        else transSpectrum = mix(colOrange, colGold, (huePhase - 0.75) * 4.0);
+
+        float transMix = clamp(burst * 1.15 + uTransShift * 0.45 * (1.0 - eased), 0.0, 1.0);
+        vec3 codeGlow = mix(aCodeCol, transSpectrum, transMix) * (1.08 + 1.25 * burst) * uCodeParticlesVis;
+        vec3 finalCol = mix(codeGlow, targetCol, sstep(0.22, 0.92, eased));
+
+        vec3 rel = worldPos - uCamPos;
+        float cx = dot(rel, uCamRight);
+        float cy = dot(rel, uCamUp);
+        float cz = dot(rel, uCamFwd);
+
+        if (cz <= 0.35) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        float sxNdc = cx / (cz * uAspect * uFovTan);
+        float syNdc = cy / (cz * uFovTan);
+        gl_Position = vec4(sxNdc, syNdc, clamp((cz - 0.35) / 25.0, 0.0, 1.0) * 2.0 - 1.0, 1.0);
+
+        float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.45, 1.45);
+        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 9.0 * uDofStrength * (uPixelHeight / 1920.0);
+        float ptSize = clamp(2.1 + coc * 2.1 + 0.85 * burst, 1.8, 22.0);
+        gl_PointSize = ptSize;
+
+        float energyScale = (2.1 * 2.1) / (ptSize * ptSize);
+        vColor = finalCol * distAtten * mix(1.0, energyScale, sstep(2.2, 6.0, ptSize)) * 0.62;
+        vSoftness = sstep(2.2, 7.5, ptSize);
+      }
+    `;
+
+    const SNOW_VS = `#version 300 es
+      precision highp float;
+
+      layout(location = 0) in vec3 aPos0;
+      layout(location = 1) in vec3 aCol;
+      layout(location = 2) in vec4 aMeta;
+      layout(location = 3) in vec2 aInfo;
+
+      uniform float uTime;
+      uniform float uGlobalFade;
+      uniform vec3 uCamPos;
+      uniform vec3 uCamRight;
+      uniform vec3 uCamUp;
+      uniform vec3 uCamFwd;
+      uniform float uFovTan;
+      uniform float uAspect;
+      uniform float uFocusDist;
+      uniform float uDofStrength;
+      uniform float uPixelHeight;
+
+      out vec3 vColor;
+      out float vSoftness;
+
+      float sstep(float e0, float e1, float x) {
+        float t = clamp((x - e0) / max(e1 - e0, 1e-6), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+      }
+
+      void main() {
+        if (uGlobalFade <= 0.001) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+        vec3 pos = aPos0;
+        float ySpan = 5.4;
+        pos.y = mod(pos.y - aMeta.y * uTime + 2.7, ySpan) - 2.7;
+        pos.x += 0.10 * sin(0.85 * uTime + aMeta.z);
+        pos.z += 0.07 * cos(0.70 * uTime + aMeta.z);
+
+        vec3 rel = pos - uCamPos;
+        float cx = dot(rel, uCamRight);
+        float cy = dot(rel, uCamUp);
+        float cz = dot(rel, uCamFwd);
+        if (cz <= 0.35) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        float sxNdc = cx / (cz * uAspect * uFovTan);
+        float syNdc = cy / (cz * uFovTan);
+        gl_Position = vec4(sxNdc, syNdc, clamp((cz - 0.35) / 25.0, 0.0, 1.0) * 2.0 - 1.0, 1.0);
+
+        float twWave = 0.5 + 0.5 * sin(uTime * aInfo.x + aMeta.w);
+        float tw = aInfo.y > 0.5 ? (0.18 + 1.35 * pow(twWave, 4.0)) : (0.72 + 0.35 * twWave);
+
+        float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.45, 1.45);
+        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 10.5 * uDofStrength * (uPixelHeight / 1920.0);
+        float ptSize = clamp(2.0 + coc * 2.6, 1.8, 28.0);
+        gl_PointSize = ptSize;
+
+        float energyScale = (2.1 * 2.1) / (ptSize * ptSize);
+        vColor = aCol * aMeta.x * tw * distAtten * mix(1.0, energyScale, sstep(2.2, 6.0, ptSize)) * uGlobalFade * 0.72;
+        vSoftness = sstep(2.2, 8.0, ptSize);
+      }
+    `;
+
+    const DNA_VS = `#version 300 es
+      precision highp float;
+
+      layout(location = 0) in vec4 aDnaParam; // s, strandOffset, rungT, isRung
+      layout(location = 1) in vec4 aDnaMeta;  // jitX, jitY, phase, br
+
+      uniform float uTime;
+      uniform float uPaletteShift;
+      uniform vec3 uCamPos;
+      uniform vec3 uCamRight;
+      uniform vec3 uCamUp;
+      uniform vec3 uCamFwd;
+      uniform float uFovTan;
+      uniform float uAspect;
+      uniform float uFocusDist;
+      uniform float uDofStrength;
+      uniform float uPixelHeight;
+      uniform vec3 uShiftGold;
+      uniform vec3 uShiftOrange;
+
+      out vec3 vColor;
+      out float vSoftness;
+
+      float sstep(float e0, float e1, float x) {
+        float t = clamp((x - e0) / max(e1 - e0, 1e-6), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+      }
+
+      void main() {
+        if (uPaletteShift <= 0.002) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        float s = aDnaParam.x;
+        float strandOff = aDnaParam.y;
+        float rungT = aDnaParam.z;
+        float isRung = aDnaParam.w;
+
+        float turns = 2.65;
+        float spin = uTime * 2.85;
+        float y = -1.26 + 2.54 * s + 0.035 * sin(uTime * 3.4 + s * 7.0);
+        float rad = (0.76 + 0.34 * sin(3.14159265 * s)) * (0.85 + 0.20 * uPaletteShift);
+
+        vec3 pos;
+        if (isRung < 0.5) {
+          float th = strandOff + s * turns * 6.2831853 + spin;
+          pos = vec3(rad * cos(th) + aDnaMeta.x, y + aDnaMeta.y, rad * sin(th) + aDnaMeta.x * 0.6);
+        } else {
+          float thA = s * turns * 6.2831853 + spin;
+          float thB = thA + 3.14159265;
+          vec3 pA = vec3(rad * cos(thA), y, rad * sin(thA));
+          vec3 pB = vec3(rad * cos(thB), y, rad * sin(thB));
+          pos = mix(pA, pB, 0.5 + 0.5 * rungT) + vec3(aDnaMeta.x, aDnaMeta.y, aDnaMeta.x);
+        }
+
+        vec3 rel = pos - uCamPos;
+        float cx = dot(rel, uCamRight);
+        float cy = dot(rel, uCamUp);
+        float cz = dot(rel, uCamFwd);
+        if (cz <= 0.35) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        float sxNdc = cx / (cz * uAspect * uFovTan);
+        float syNdc = cy / (cz * uFovTan);
+        gl_Position = vec4(sxNdc, syNdc, clamp((cz - 0.35) / 25.0, 0.0, 1.0) * 2.0 - 1.0, 1.0);
+
+        float pulse = 0.65 + 0.65 * pow(0.5 + 0.5 * sin(s * 12.0 - uTime * 7.5 + strandOff + aDnaMeta.z * 0.3), 2.5);
+        float hueWave = 0.5 + 0.5 * sin(s * 8.0 + uTime * 3.2 + rungT * 2.0);
+        vec3 goldWhite = vec3(1.0, 0.94, 0.78);
+        vec3 dnaCol = mix(uShiftGold, uShiftOrange, hueWave);
+        if (isRung > 0.5) dnaCol = mix(dnaCol, goldWhite, 0.38);
+        else if (aDnaMeta.w > 1.2) dnaCol = mix(dnaCol, goldWhite, 0.32);
+
+        float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.45, 1.45);
+        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 8.8 * uDofStrength * (uPixelHeight / 1920.0);
+        float ptSize = clamp(2.2 + coc * 2.1, 1.9, 20.0);
+        gl_PointSize = ptSize;
+
+        float energyScale = (2.2 * 2.2) / (ptSize * ptSize);
+        vColor = dnaCol * aDnaMeta.w * pulse * uPaletteShift * distAtten * mix(1.0, energyScale, sstep(2.3, 6.0, ptSize)) * 0.80;
+        vSoftness = sstep(2.3, 7.5, ptSize);
+      }
+    `;
+
+    const FALL_VS = `#version 300 es
+      precision highp float;
+
+      layout(location = 0) in vec3 aLocal;
+      layout(location = 1) in vec3 aCenter0;
+      layout(location = 2) in vec3 aCol;
+      layout(location = 3) in vec4 aMeta; // fallV, spinSpeed, swayPhase, br
+
+      uniform float uTime;
+      uniform float uFallEnv;
+      uniform float uTransShift;
+      uniform vec3 uCamPos;
+      uniform vec3 uCamRight;
+      uniform vec3 uCamUp;
+      uniform vec3 uCamFwd;
+      uniform float uFovTan;
+      uniform float uAspect;
+      uniform float uFocusDist;
+      uniform float uDofStrength;
+      uniform float uPixelHeight;
+      uniform vec3 uShiftGold;
+      uniform vec3 uShiftOrange;
+
+      out vec3 vColor;
+      out float vSoftness;
+
+      float sstep(float e0, float e1, float x) {
+        float t = clamp((x - e0) / max(e1 - e0, 1e-6), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+      }
+
+      void main() {
+        if (uFallEnv <= 0.002) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        float tFall = max(0.0, uTime - 4.30);
+        vec3 ctr = aCenter0;
+        float ySpan = 4.8;
+        ctr.y = mod(ctr.y - aMeta.x * tFall + 2.4, ySpan) - 2.4;
+        ctr.x += 0.22 * sin(0.95 * uTime + aMeta.z);
+        ctr.z += 0.14 * cos(0.75 * uTime + aMeta.z);
+
+        // Gentle 3D petal/flower tumble while falling
+        float ang = aMeta.y * uTime + aMeta.z;
+        float ca = cos(ang);
+        float sa = sin(ang);
+        vec3 loc = vec3(
+          aLocal.x * ca - aLocal.z * sa,
+          aLocal.y * cos(ang * 0.6) - aLocal.z * sin(ang * 0.6) * 0.4,
+          aLocal.x * sa + aLocal.z * ca
+        );
+        vec3 pos = ctr + loc;
+
+        vec3 rel = pos - uCamPos;
+        float cx = dot(rel, uCamRight);
+        float cy = dot(rel, uCamUp);
+        float cz = dot(rel, uCamFwd);
+        if (cz <= 0.35) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          gl_PointSize = 0.0;
+          vColor = vec3(0.0);
+          vSoftness = 0.0;
+          return;
+        }
+
+        float sxNdc = cx / (cz * uAspect * uFovTan);
+        float syNdc = cy / (cz * uFovTan);
+        gl_Position = vec4(sxNdc, syNdc, clamp((cz - 0.35) / 25.0, 0.0, 1.0) * 2.0 - 1.0, 1.0);
+
+        float hueW = 0.5 + 0.5 * sin(aMeta.z * 2.0 + uTime * 2.5 + ctr.y);
+        vec3 transAccent = mix(uShiftGold, uShiftOrange, hueW);
+        vec3 col = mix(aCol, transAccent, 0.38 * uTransShift);
+
+        float distAtten = clamp(pow(uFocusDist / cz, 0.45), 0.45, 1.45);
+        float coc = abs(cz - uFocusDist) / max(cz, 0.5) * 9.5 * uDofStrength * (uPixelHeight / 1920.0);
+        float ptSize = clamp(2.2 + coc * 2.2, 1.9, 22.0);
+        gl_PointSize = ptSize;
+
+        float energyScale = (2.2 * 2.2) / (ptSize * ptSize);
+        vColor = col * aMeta.w * uFallEnv * distAtten * mix(1.0, energyScale, sstep(2.3, 6.0, ptSize)) * 0.85;
+        vSoftness = sstep(2.3, 7.5, ptSize);
+      }
+    `;
+
+    const PARTICLE_FS = `#version 300 es
+      precision mediump float;
+      in vec3 vColor;
+      in float vSoftness;
+      out vec4 fragColor;
+
+      void main() {
+        vec2 d = (gl_PointCoord - 0.5) * 2.0;
+        float r2 = dot(d, d);
+        if (r2 > 1.0) discard;
+        float r = sqrt(r2);
+        float pinpoint = exp(-r2 * 4.8);
+        float bokeh = (1.0 - smoothstep(0.68, 1.0, r)) * (0.80 + 0.35 * exp(-pow((r - 0.76) / 0.14, 2.0)));
+        float alpha = mix(pinpoint, bokeh, vSoftness);
+        fragColor = vec4(vColor * alpha, 1.0);
+      }
+    `;
+
+    const QUAD_VS = `#version 300 es
+      layout(location = 0) in vec2 aPos;
+      out vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }
+    `;
+
+    const BLUR_FS = `#version 300 es
+      precision mediump float;
+      in vec2 vUv;
+      uniform sampler2D uTex;
+      uniform vec2 uDir;
+      uniform float uThreshold;
+      out vec4 fragColor;
+
+      void main() {
+        vec2 t = uDir;
+        float weights[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+        vec3 s = max(texture(uTex, vUv).rgb - uThreshold, 0.0) * weights[0];
+        for (int i = 1; i < 5; i++) {
+          vec2 off = t * float(i);
+          s += max(texture(uTex, vUv + off).rgb - uThreshold, 0.0) * weights[i];
+          s += max(texture(uTex, vUv - off).rgb - uThreshold, 0.0) * weights[i];
+        }
+        fragColor = vec4(s, 1.0);
+      }
+    `;
+
+    const COMPOSITE_FS = `#version 300 es
+      precision mediump float;
+      in vec2 vUv;
+      uniform sampler2D uScene;
+      uniform sampler2D uBloomTight;
+      uniform sampler2D uBloomWide;
+      uniform vec3 uMaroon;
+      uniform vec3 uBlack;
+      uniform vec3 uWarmTint;
+      uniform float uPaletteShift;
+      uniform float uBgReveal;
+      uniform float uTransColorPhase;
+      uniform float uAspect;
+      uniform float uHdrScale;
+      out vec4 fragColor;
+
+      void main() {
+        vec2 p = (vUv - 0.5) * vec2(uAspect * 0.95, 1.35);
+        p.y -= 0.07;
+        float d2 = dot(p, p);
+        float radial = exp(-1.85 * d2);
+        float vert = exp(-3.4 * pow(vUv.y - 0.45, 2.0)) * 0.45;
+        float mixF = clamp(0.95 * radial + 0.35 * vert, 0.0, 1.0);
+
+        // Background color-shift during transition (pure black -> violet/indigo -> rose/amber -> dark maroon)
+        vec3 transGlowA = vec3(0.030, 0.012, 0.065); // deep cosmic indigo
+        vec3 transGlowB = vec3(0.085, 0.018, 0.025); // molten amber-crimson
+        float waveEnv = sin(3.14159265 * clamp(uTransColorPhase, 0.0, 1.0));
+        vec3 transBg = mix(transGlowA, transGlowB, smoothstep(0.25, 0.85, uTransColorPhase));
+
+        vec3 baseMaroonBg = mix(uBlack, uMaroon * 2.2, mixF);
+        vec3 bg = mix(vec3(0.0), baseMaroonBg, uBgReveal)
+                + transBg * (waveEnv * waveEnv * radial * 1.15)
+                + uWarmTint * (0.045 * uPaletteShift);
+
+        vec3 sceneCol = texture(uScene, vUv).rgb * uHdrScale;
+        vec3 bloomT = texture(uBloomTight, vUv).rgb * uHdrScale;
+        vec3 bloomW = texture(uBloomWide, vUv).rgb * uHdrScale;
+
+        vec3 hdr = bg + sceneCol + bloomT * 0.52 + bloomW * 0.44;
+        vec3 x = hdr * 1.16;
+        vec3 mapped = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+        vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
+        fragColor = vec4(srgb, 1.0);
+      }
+    `;
+
+    // =========================================================================
+    // Runtime Setup
+    // =========================================================================
+    const glCanvas = document.getElementById("glCanvas");
+    const codeCanvas = document.getElementById("codeCanvas");
+    const codeCtx = codeCanvas.getContext("2d");
+    const titleOverlay = document.getElementById("titleOverlay");
+    const quoteEl = document.getElementById("quoteEl");
+    const hintEl = document.getElementById("hint");
+    const stageLabel = document.getElementById("stageLabel");
+
+    const gl = glCanvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+    if (!gl) {
+      document.body.innerHTML = '<div style="padding:40px;color:#ffe8c8;font-family:sans-serif">WebGL2 is required to view Bouquet of Lights.</div>';
+      throw new Error("WebGL2 unavailable");
+    }
+
+    const floatExt = gl.getExtension("EXT_color_buffer_float");
+    const useFloatFbo = Boolean(floatExt);
+    const HDR_SCALE = useFloatFbo ? 1.0 : 2.6;
+
+    const progBouquet = createProgram(gl, BOUQUET_VS, PARTICLE_FS);
+    const progSnow = createProgram(gl, SNOW_VS, PARTICLE_FS);
+    const progDna = createProgram(gl, DNA_VS, PARTICLE_FS);
+    const progFall = createProgram(gl, FALL_VS, PARTICLE_FS);
+    const progBlur = createProgram(gl, QUAD_VS, BLUR_FS);
+    const progComp = createProgram(gl, QUAD_VS, COMPOSITE_FS);
+
+    const geo = buildBouquetGeometry();
+
+    const vaoBouquet = gl.createVertexArray();
+    gl.bindVertexArray(vaoBouquet);
+    function bindAttrib(loc, data, size, usage = gl.STATIC_DRAW) {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      return buf;
+    }
+    bindAttrib(0, geo.aParam, 4);
+    bindAttrib(1, geo.aExtra, 4);
+    bindAttrib(2, geo.aAnchorPos, 3);
+    bindAttrib(3, geo.aAnchorRot0, 3);
+    bindAttrib(4, geo.aAnchorRot1, 3);
+    bindAttrib(5, geo.aAnchorRot2, 3);
+    bindAttrib(6, geo.aNormal, 3);
+    const bufBaseCol = bindAttrib(7, geo.aBaseCol, 3, gl.DYNAMIC_DRAW);
+    const bufRimCol = bindAttrib(8, geo.aRimCol, 3, gl.DYNAMIC_DRAW);
+    bindAttrib(9, geo.aMeta, 4);
+    bindAttrib(10, geo.aCodePos, 2);
+    bindAttrib(11, geo.aCodeCol, 3);
+
+    const vaoSnow = gl.createVertexArray();
+    gl.bindVertexArray(vaoSnow);
+    bindAttrib(0, geo.snowPos0, 3);
+    const bufSnowCol = bindAttrib(1, geo.snowCol, 3, gl.DYNAMIC_DRAW);
+    bindAttrib(2, geo.snowMeta, 4);
+    bindAttrib(3, geo.snowInfo, 2);
+
+    const vaoDna = gl.createVertexArray();
+    gl.bindVertexArray(vaoDna);
+    bindAttrib(0, geo.dnaParam, 4);
+    bindAttrib(1, geo.dnaMeta, 4);
+
+    const vaoFall = gl.createVertexArray();
+    gl.bindVertexArray(vaoFall);
+    bindAttrib(0, geo.fallLocal, 3);
+    bindAttrib(1, geo.fallCenter, 3);
+    const bufFallCol = bindAttrib(2, geo.fallCol, 3, gl.DYNAMIC_DRAW);
+    bindAttrib(3, geo.fallMeta, 4);
+
+    const vaoQuad = gl.createVertexArray();
+    gl.bindVertexArray(vaoQuad);
+    bindAttrib(0, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2);
+    gl.bindVertexArray(null);
+
+    function createFbo(w, h) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (useFloatFbo) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      } else {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { fbo, tex, w, h };
+    }
+
+    let fboScene, fboTightA, fboTightB, fboWideA, fboWideB;
+    let viewW = 1, viewH = 1, dpr = 1;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      const pw = Math.max(2, Math.floor(viewW * dpr));
+      const ph = Math.max(2, Math.floor(viewH * dpr));
+
+      glCanvas.width = pw;
+      glCanvas.height = ph;
+      codeCanvas.width = pw;
+      codeCanvas.height = ph;
+      codeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      for (const old of [fboScene, fboTightA, fboTightB, fboWideA, fboWideB]) {
+        if (old) {
+          gl.deleteFramebuffer(old.fbo);
+          gl.deleteTexture(old.tex);
+        }
+      }
+      fboScene = createFbo(pw, ph);
+      const w2 = Math.max(2, Math.floor(pw / 2));
+      const h2 = Math.max(2, Math.floor(ph / 2));
+      const w4 = Math.max(2, Math.floor(pw / 4));
+      const h4 = Math.max(2, Math.floor(ph / 4));
+      fboTightA = createFbo(w2, h2);
+      fboTightB = createFbo(w2, h2);
+      fboWideA = createFbo(w4, h4);
+      fboWideB = createFbo(w4, h4);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    function evaluateCamera(t) {
+      let az = -0.20;
+      let el = (22.0 * Math.PI) / 180.0;
+      const aspect = viewW / Math.max(1, viewH);
+      const baseDist = aspect < 0.75 ? 6.00 : 5.45;
+      let dist = baseDist;
+      let targetY = aspect < 0.75 ? -0.26 : -0.32;
+      let fov = 38.0;
+      let focusDist = dist - 0.12;
+      let dofStrength = 1.0;
+
+      if (t < 9.6) {
+        const u = smootherstep(4.5, 9.6, t);
+        az = lerp(-0.32, -0.02, u);
+        el = (lerp(16.0, 23.0, u) * Math.PI) / 180.0;
+        dist = lerp(baseDist * 1.05, baseDist, u);
+        targetY = lerp(targetY - 0.04, targetY, u);
+        focusDist = dist - 0.12;
+      } else if (t < 13.2) {
+        const u = smootherstep(9.6, 13.2, t);
+        az = lerp(-0.02, 0.24, u);
+        el = (lerp(23.0, 26.5, u) * Math.PI) / 180.0;
+        dist = lerp(baseDist, baseDist * 0.94, u);
+        targetY = lerp(targetY, -0.18, u);
+        focusDist = dist - 0.14;
+      } else if (t < 15.4) {
+        const u = smootherstep(13.2, 15.4, t);
+        az = lerp(0.24, 0.65, u);
+        el = (lerp(26.5, 32.0, u) * Math.PI) / 180.0;
+        dist = lerp(baseDist * 0.94, 2.78, u);
+        targetY = lerp(-0.18, 0.54, u);
+        focusDist = dist - 0.14;
+        dofStrength = lerp(1.0, 1.30, u);
+      } else if (t < 17.8) {
+        const u = smootherstep(15.4, 17.8, t);
+        az = lerp(0.65, 1.25, u);
+        el = (lerp(32.0, 82.0, u) * Math.PI) / 180.0;
+        dist = lerp(2.78, aspect < 0.75 ? 4.55 : 3.85, u);
+        targetY = 0.54;
+        focusDist = dist - 0.10;
+        dofStrength = lerp(1.30, 0.90, u);
+      } else if (t < 20.8) {
+        const u = smootherstep(17.8, 20.8, t);
+        az = lerp(1.25, 5.55, u);
+        el = (lerp(82.0, 24.0, u) * Math.PI) / 180.0;
+        dist = lerp(aspect < 0.75 ? 4.55 : 3.85, baseDist, u);
+        targetY = lerp(0.54, aspect < 0.75 ? -0.26 : -0.32, u);
+        focusDist = dist - 0.12;
+        dofStrength = lerp(0.90, 1.05, u);
+      } else {
+        const u = t - 20.8;
+        az = 5.55 + u * 0.26;
+        el = (24.0 * Math.PI) / 180.0;
+        dist = baseDist;
+        focusDist = dist - 0.12;
+      }
+
+      return { az, el, dist, targetY, fov, focusDist, dofStrength };
+    }
+
+    let orbitAz = 0.0;
+    let orbitEl = 0.0;
+    let orbitZoom = 1.0;
+    let dragging = false;
+    let lastX = 0, lastY = 0;
+
+    glCanvas.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener("pointerup", () => (dragging = false));
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      orbitAz -= (e.clientX - lastX) * 0.006;
+      orbitEl = Math.max(-0.55, Math.min(0.95, orbitEl + (e.clientY - lastY) * 0.006));
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    glCanvas.addEventListener("wheel", (e) => {
+      orbitZoom = Math.max(0.45, Math.min(1.65, orbitZoom * (1.0 + e.deltaY * 0.0008)));
+    }, { passive: true });
+    glCanvas.addEventListener("dblclick", () => {
+      orbitAz = 0.0;
+      orbitEl = 0.0;
+      orbitZoom = 1.0;
+    });
+
+    let simTime = 0.0;
+    let playing = true;
+    let lastFrameMs = performance.now();
+    const btnReplay = document.getElementById("btnReplay");
+    const btnPlayPause = document.getElementById("btnPlayPause");
+    const btnGoldDna = document.getElementById("btnGoldDna");
+    const btnSkip = document.getElementById("btnSkip");
+    const swatchesEl = document.getElementById("paletteSwatches");
+
+    function applyColorTemplate(tplIndex) {
+      const tpl = COLOR_TEMPLATES[tplIndex];
+      PALETTE = tpl.colors.map(hexToLinear);
+
+      for (let i = 0; i < geo.bouquetCount; i++) {
+        evaluateRoleRgb(geo.bRole[i], geo.bSub[i], geo.bMix[i], PALETTE, geo.aBaseCol, geo.aRimCol, i * 3);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufBaseCol);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.aBaseCol);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufRimCol);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.aRimCol);
+
+      for (let i = 0; i < geo.snowCount; i++) {
+        evaluateRoleRgb(8, geo.sSub[i], 0.0, PALETTE, geo.snowCol, null, i * 3);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufSnowCol);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.snowCol);
+
+      for (let i = 0; i < geo.fallCount; i++) {
+        evaluateRoleRgb(geo.fRole[i], geo.fSub[i], 0.5, PALETTE, geo.fallCol, null, i * 3);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufFallCol);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.fallCol);
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+
+      // Update swatch active rings + title highlight accents
+      Array.from(swatchesEl.children).forEach((el, idx) => {
+        el.classList.toggle("active", idx === tplIndex);
+      });
+      const cPink = tpl.colors[0];
+      const cGold = tpl.colors[2];
+      titleOverlay.querySelector("h1").style.textShadow =
+        `0 0 14px ${cGold}b8, 0 0 34px ${cPink}8c, 0 0 64px ${cPink}47`;
+      quoteEl.style.textShadow = `0 0 12px ${cPink}8c, 0 0 26px ${cGold}59`;
+      const sparkEl = titleOverlay.querySelector(".spark");
+      if (sparkEl) {
+        sparkEl.style.background = cGold;
+        sparkEl.style.boxShadow = `0 0 10px ${cGold}, 0 0 22px ${cPink}`;
+      }
+    }
+
+    COLOR_TEMPLATES.forEach((tpl, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "swatch" + (idx === 0 ? " active" : "");
+      btn.title = `Palette: ${tpl.name}`;
+      btn.setAttribute("aria-label", `Colour template: ${tpl.name}`);
+      btn.style.background = `linear-gradient(135deg, ${tpl.colors[0]} 0%, ${tpl.colors[3]} 55%, ${tpl.colors[2]} 100%)`;
+      btn.addEventListener("click", () => applyColorTemplate(idx));
+      swatchesEl.appendChild(btn);
+    });
+
+    btnReplay.addEventListener("click", () => {
+      simTime = 0.0;
+      orbitAz = 0.0;
+      orbitEl = 0.0;
+      orbitZoom = 1.0;
+      playing = true;
+      btnPlayPause.textContent = "Pause";
+    });
+    btnPlayPause.addEventListener("click", () => {
+      playing = !playing;
+      btnPlayPause.textContent = playing ? "Pause" : "Play";
+    });
+    btnGoldDna.addEventListener("click", () => {
+      simTime = 18.0;
+      playing = true;
+      btnPlayPause.textContent = "Pause";
+    });
+    btnSkip.addEventListener("click", () => {
+      simTime = 20.8;
+      playing = true;
+      btnPlayPause.textContent = "Pause";
+    });
+
+    function runBlurPass(srcTex, dstFbo, dirX, dirY, threshold) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo.fbo);
+      gl.viewport(0, 0, dstFbo.w, dstFbo.h);
+      gl.disable(gl.BLEND);
+      gl.useProgram(progBlur);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, srcTex);
+      gl.uniform1i(gl.getUniformLocation(progBlur, "uTex"), 0);
+      gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), dirX / dstFbo.w, dirY / dstFbo.h);
+      gl.uniform1f(gl.getUniformLocation(progBlur, "uThreshold"), threshold);
+      gl.bindVertexArray(vaoQuad);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    function updateStageLabel(t) {
+      if (t < 4.35) stageLabel.textContent = "01 / Python IDE";
+      else if (t < 9.6) stageLabel.textContent = "02 / Color Shift";
+      else if (t < 13.2) stageLabel.textContent = "03 / Blooming";
+      else if (t < 17.8) stageLabel.textContent = "04 / Top View";
+      else if (t < 20.8) stageLabel.textContent = "05 / Gold DNA";
+      else stageLabel.textContent = "06 / Forever";
+    }
+
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - lastFrameMs) * 0.001);
+      lastFrameMs = now;
+      if (playing) simTime += dt;
+
+      const t = simTime;
+      updateStageLabel(t);
+
+      // 1) Full-Screen Pure Black Python IDE (0 -> 4.45s) -> smooth crossfade into particles
+      const charProgress = smootherstep(0.15, 3.65, t) * TOTAL_CODE_CHARS;
+      drawCodeEditor(codeCtx, viewW, viewH, charProgress, t);
+
+      // 2) Camera & Transition Color-Shift Curves
+      const cam = evaluateCamera(t);
+      const az = cam.az + orbitAz;
+      const el = Math.max(-0.35, Math.min(1.48, cam.el + orbitEl));
+      const dist = cam.dist * orbitZoom;
+      const camPos = [
+        dist * Math.cos(el) * Math.sin(az),
+        cam.targetY + dist * Math.sin(el),
+        dist * Math.cos(el) * Math.cos(az),
+      ];
+      const target = [0.0, cam.targetY, 0.0];
+      const camFwd = normalize3([target[0] - camPos[0], target[1] - camPos[1], target[2] - camPos[2]]);
+      const camRight = normalize3(cross3(camFwd, [0, 1, 0]));
+      const camUp = normalize3(cross3(camRight, camFwd));
+      const fovTan = Math.tan(((cam.fov * Math.PI) / 180.0) * 0.5);
+      const aspect = viewW / Math.max(1, viewH);
+
+      const bloom = smootherstep(9.6, 13.2, t);
+      let paletteShift = 0.0;
+      if (t >= 17.8 && t <= 20.8) {
+        const s = Math.sin(Math.PI * ((t - 17.8) / 3.0));
+        paletteShift = s * s;
+      }
+
+      // Transition color phase (4.4 -> 9.6s) & maroon background reveal (pure black before 4.4s!)
+      const bgReveal = smoothstep(4.45, 7.60, t);
+      const transColorPhase = t < 4.4 ? 0.0 : Math.min(1.0, (t - 4.4) / 5.2);
+      const transShift = t >= 4.4 && t <= 9.6 ? Math.sin(Math.PI * transColorPhase) : 0.0;
+
+      titleOverlay.style.opacity = t >= 20.8 ? String(smootherstep(20.8, 22.6, t)) : "0";
+      quoteEl.style.opacity = t >= 21.3 ? String(smootherstep(21.3, 23.6, t)) : "0";
+      hintEl.style.opacity = t >= 9.6 ? String(smoothstep(9.6, 11.2, t)) : "0";
+
+      const codeParticlesVis = smoothstep(4.30, 4.95, t);
+
+      // 3) Render Additive HDR Particles into fboScene
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+      gl.viewport(0, 0, fboScene.w, fboScene.h);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+
+      if (codeParticlesVis > 0.001) {
+        gl.useProgram(progBouquet);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uTime"), t);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uBloom"), bloom);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uCodeParticlesVis"), codeParticlesVis);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uPaletteShift"), paletteShift);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uTransShift"), transShift);
+        gl.uniform3fv(gl.getUniformLocation(progBouquet, "uCamPos"), camPos);
+        gl.uniform3fv(gl.getUniformLocation(progBouquet, "uCamRight"), camRight);
+        gl.uniform3fv(gl.getUniformLocation(progBouquet, "uCamUp"), camUp);
+        gl.uniform3fv(gl.getUniformLocation(progBouquet, "uCamFwd"), camFwd);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uFovTan"), fovTan);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uAspect"), aspect);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uDofStrength"), cam.dofStrength);
+        gl.uniform1f(gl.getUniformLocation(progBouquet, "uPixelHeight"), glCanvas.height);
+        // Full-screen IDE maps directly to [-1, 1] x [-1, 1] NDC!
+        gl.uniform4f(gl.getUniformLocation(progBouquet, "uCodeBoxNdc"), 0.0, 0.0, 1.0, 1.0);
+        gl.uniform3fv(gl.getUniformLocation(progBouquet, "uShiftGold"), PALETTE[10]);
+        gl.uniform3fv(gl.getUniformLocation(progBouquet, "uShiftOrange"), PALETTE[11]);
+
+        gl.bindVertexArray(vaoBouquet);
+        gl.drawArrays(gl.POINTS, 0, geo.bouquetCount);
+      }
+
+      // Snow stays hidden while full black screen code editor is open, then blooms in during transition
+      const snowFade = smoothstep(4.50, 7.20, t);
+      if (snowFade > 0.001) {
+        gl.useProgram(progSnow);
+        gl.uniform1f(gl.getUniformLocation(progSnow, "uTime"), t);
+        gl.uniform1f(gl.getUniformLocation(progSnow, "uGlobalFade"), snowFade);
+        gl.uniform3fv(gl.getUniformLocation(progSnow, "uCamPos"), camPos);
+        gl.uniform3fv(gl.getUniformLocation(progSnow, "uCamRight"), camRight);
+        gl.uniform3fv(gl.getUniformLocation(progSnow, "uCamUp"), camUp);
+        gl.uniform3fv(gl.getUniformLocation(progSnow, "uCamFwd"), camFwd);
+        gl.uniform1f(gl.getUniformLocation(progSnow, "uFovTan"), fovTan);
+        gl.uniform1f(gl.getUniformLocation(progSnow, "uAspect"), aspect);
+        gl.uniform1f(gl.getUniformLocation(progSnow, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progSnow, "uDofStrength"), cam.dofStrength);
+        gl.uniform1f(gl.getUniformLocation(progSnow, "uPixelHeight"), glCanvas.height);
+        gl.bindVertexArray(vaoSnow);
+        gl.drawArrays(gl.POINTS, 0, geo.snowCount);
+      }
+
+      // Falling glowing 5-petal flowers & curled petals during transition (4.35 - 11.2s)
+      const fallEnv = smoothstep(4.35, 5.15, t) * (1.0 - smoothstep(9.6, 11.2, t));
+      if (fallEnv > 0.002) {
+        gl.useProgram(progFall);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uTime"), t);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uFallEnv"), fallEnv);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uTransShift"), transShift);
+        gl.uniform3fv(gl.getUniformLocation(progFall, "uCamPos"), camPos);
+        gl.uniform3fv(gl.getUniformLocation(progFall, "uCamRight"), camRight);
+        gl.uniform3fv(gl.getUniformLocation(progFall, "uCamUp"), camUp);
+        gl.uniform3fv(gl.getUniformLocation(progFall, "uCamFwd"), camFwd);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uFovTan"), fovTan);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uAspect"), aspect);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uDofStrength"), cam.dofStrength);
+        gl.uniform1f(gl.getUniformLocation(progFall, "uPixelHeight"), glCanvas.height);
+        gl.uniform3fv(gl.getUniformLocation(progFall, "uShiftGold"), PALETTE[10]);
+        gl.uniform3fv(gl.getUniformLocation(progFall, "uShiftOrange"), PALETTE[11]);
+        gl.bindVertexArray(vaoFall);
+        gl.drawArrays(gl.POINTS, 0, geo.fallCount);
+      }
+
+      // Golden DNA Double-Helix Swirl during Golden Shift (17.8 - 20.8s)
+      if (paletteShift > 0.002) {
+        gl.useProgram(progDna);
+        gl.uniform1f(gl.getUniformLocation(progDna, "uTime"), t);
+        gl.uniform1f(gl.getUniformLocation(progDna, "uPaletteShift"), paletteShift);
+        gl.uniform3fv(gl.getUniformLocation(progDna, "uCamPos"), camPos);
+        gl.uniform3fv(gl.getUniformLocation(progDna, "uCamRight"), camRight);
+        gl.uniform3fv(gl.getUniformLocation(progDna, "uCamUp"), camUp);
+        gl.uniform3fv(gl.getUniformLocation(progDna, "uCamFwd"), camFwd);
+        gl.uniform1f(gl.getUniformLocation(progDna, "uFovTan"), fovTan);
+        gl.uniform1f(gl.getUniformLocation(progDna, "uAspect"), aspect);
+        gl.uniform1f(gl.getUniformLocation(progDna, "uFocusDist"), cam.focusDist);
+        gl.uniform1f(gl.getUniformLocation(progDna, "uDofStrength"), cam.dofStrength);
+        gl.uniform1f(gl.getUniformLocation(progDna, "uPixelHeight"), glCanvas.height);
+        gl.uniform3fv(gl.getUniformLocation(progDna, "uShiftGold"), PALETTE[10]);
+        gl.uniform3fv(gl.getUniformLocation(progDna, "uShiftOrange"), PALETTE[11]);
+        gl.bindVertexArray(vaoDna);
+        gl.drawArrays(gl.POINTS, 0, geo.dnaCount);
+      }
+
+      // 4) Multi-Scale Separable Gaussian Bloom
+      const thresh = useFloatFbo ? 0.14 : 0.05;
+      runBlurPass(fboScene.tex, fboTightA, 1.8, 0.0, thresh);
+      runBlurPass(fboTightA.tex, fboTightB, 0.0, 1.8, 0.0);
+      runBlurPass(fboTightB.tex, fboWideA, 3.2, 0.0, 0.0);
+      runBlurPass(fboWideA.tex, fboWideB, 0.0, 3.2, 0.0);
+
+      // 5) Final Screen Composite
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.disable(gl.BLEND);
+      gl.useProgram(progComp);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+      gl.uniform1i(gl.getUniformLocation(progComp, "uScene"), 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, fboTightB.tex);
+      gl.uniform1i(gl.getUniformLocation(progComp, "uBloomTight"), 1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, fboWideB.tex);
+      gl.uniform1i(gl.getUniformLocation(progComp, "uBloomWide"), 2);
+
+      gl.uniform3fv(gl.getUniformLocation(progComp, "uMaroon"), PALETTE[8]);
+      gl.uniform3fv(gl.getUniformLocation(progComp, "uBlack"), PALETTE[9]);
+      gl.uniform3fv(gl.getUniformLocation(progComp, "uWarmTint"), PALETTE[11]);
+      gl.uniform1f(gl.getUniformLocation(progComp, "uPaletteShift"), paletteShift);
+      gl.uniform1f(gl.getUniformLocation(progComp, "uBgReveal"), bgReveal);
+      gl.uniform1f(gl.getUniformLocation(progComp, "uTransColorPhase"), transColorPhase);
+      gl.uniform1f(gl.getUniformLocation(progComp, "uAspect"), aspect);
+      gl.uniform1f(gl.getUniformLocation(progComp, "uHdrScale"), HDR_SCALE);
+
+      gl.bindVertexArray(vaoQuad);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindVertexArray(null);
+    }
+
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
