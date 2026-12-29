@@ -3332,8 +3332,11 @@
       openAz: 0.0,
       grabAz: 0.0,
       dialAz: 0.0,
+      pinchTurnAz: 0.0,
       lastClosedPalmX: null,
       lastKnobAng: null,
+      pinchSmoothScale: null,
+      lastPinchScale: null,
       dialAnchorX: null,
       dialAnchorY: null,
       lastDialVx: null,
@@ -3449,11 +3452,37 @@
       const openness = Math.max(0.0, Math.min(1.0, (avgExt - 1.08) / 0.78));
       const isPeace = fIdx.up && fMid.up && fRng.curled && fPnk.curled;
       const isDialPoint = fIdx.up && fMid.curled && fRng.curled && fPnk.curled;
+      const pinchNorm = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
+      const palmWidth = Math.hypot(pnkMcp.x - idxMcp.x, pnkMcp.y - idxMcp.y);
+      const handScale = Math.max(0.05, (palmSize + palmWidth * 1.15) * 0.5);
+      const isIndexPinch =
+        !secondLm &&
+        !isPeace &&
+        !isDialPoint &&
+        pinchNorm < 0.44 &&
+        (!handState.isClosedFist ? openness >= 0.24 : openness > 0.34);
 
       if (secondLm && simTime >= 5.0) {
         handState.isClosedFist = false;
         handState.lastClosedPalmX = null;
         handState.openAz = (palmX - 0.5) * 4.8;
+      } else if (isIndexPinch) {
+        handState.isClosedFist = false;
+        handState.lastClosedPalmX = null;
+        handState.targetSplash = 0.0;
+        handState.targetZoom = 1.0;
+        if (handState.pinchSmoothScale === null) {
+          handState.pinchSmoothScale = handScale;
+          handState.lastPinchScale = handScale;
+        } else {
+          handState.pinchSmoothScale += (handScale - handState.pinchSmoothScale) * 0.38;
+          const dDepth = Math.log(handState.pinchSmoothScale / handState.lastPinchScale);
+          if (Math.abs(dDepth) > 0.008 && Math.abs(dDepth) < 0.35) {
+            const trimmedD = dDepth > 0 ? dDepth - 0.008 : dDepth + 0.008;
+            handState.pinchTurnAz += trimmedD * 12.0;
+            handState.lastPinchScale = handState.pinchSmoothScale;
+          }
+        }
       } else if (openness < 0.28 && simTime >= 5.0) {
         handState.isClosedFist = true;
         handState.targetSplash = 1.0;
@@ -3489,6 +3518,10 @@
           }
         }
         handState.lastClosedPalmX = palmX;
+      }
+      if (!isIndexPinch) {
+        handState.pinchSmoothScale = null;
+        handState.lastPinchScale = null;
       }
 
       // Dial-like 360 control:
@@ -3539,13 +3572,13 @@
             handState.dialAz += trimmed * 3.2;
           }
         }
-        handState.lastKnobAng = knobAng;
+        handState.lastKnobAng = isIndexPinch ? null : knobAng;
       }
 
-      handState.targetAz = handState.openAz + handState.grabAz + handState.dialAz;
+      handState.targetAz = handState.openAz + handState.grabAz + handState.dialAz + handState.pinchTurnAz;
 
       // 3) Combine 2 hands -> BLAST outward; Separate hands by distance -> Reverse back into bouquet
-      //    & 1-hand OK pinch / wide stretch -> Zoom In / Zoom Out
+      //    & 1-hand wide stretch -> Zoom Out (while index pinch depth controls turning right/left cleanly)
       if (secondLm && simTime >= 5.0) {
         const sWrist = secondLm[0];
         const sMidMcp = secondLm[9];
@@ -3564,12 +3597,8 @@
         }
       } else {
         handState.twoHandBlastActive = false;
-        if (!handState.isClosedFist && !isPeace) {
-          const pinchNorm = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
-          if (pinchNorm < 0.44) {
-            const inU = Math.max(0.0, Math.min(1.0, (pinchNorm - 0.16) / 0.28));
-            handState.targetZoom = 0.34 + inU * 0.66;
-          } else if (pinchNorm > 1.18) {
+        if (!handState.isClosedFist && !isPeace && !isIndexPinch) {
+          if (pinchNorm > 1.18) {
             const outU = Math.max(0.0, Math.min(1.0, (pinchNorm - 1.18) / 0.38));
             handState.targetZoom = 1.0 + outU * 1.20;
           } else {
@@ -3631,13 +3660,16 @@
         handState.openAz += (0.0 - handState.openAz) * decayK;
         handState.grabAz += (0.0 - handState.grabAz) * decayK;
         handState.dialAz += (0.0 - handState.dialAz) * decayK;
-        handState.targetAz = handState.openAz + handState.grabAz + handState.dialAz;
+        handState.pinchTurnAz += (0.0 - handState.pinchTurnAz) * decayK;
+        handState.targetAz = handState.openAz + handState.grabAz + handState.dialAz + handState.pinchTurnAz;
         handState.targetEl += (0.0 - handState.targetEl) * decayK;
         handState.targetZoom += (1.0 - handState.targetZoom) * decayK;
         handState.bloomMix += (0.0 - handState.bloomMix) * (1.0 - Math.exp(-1.4 * dt));
         handState.twoHandBlastActive = false;
         handState.lastClosedPalmX = null;
         handState.lastKnobAng = null;
+        handState.pinchSmoothScale = null;
+        handState.lastPinchScale = null;
         handState.dialAnchorX = null;
         handState.dialAnchorY = null;
         handState.lastDialVx = null;
@@ -3702,7 +3734,10 @@
         handState.openAz = 0.0;
         handState.grabAz = 0.0;
         handState.dialAz = 0.0;
+        handState.pinchTurnAz = 0.0;
         handState.targetAz = 0.0;
+        handState.pinchSmoothScale = null;
+        handState.lastPinchScale = null;
         handState.targetZoom = 1.0;
       }
     });
@@ -3773,7 +3808,11 @@
       orbitZoom = 1.0;
       handState.openAz = 0.0;
       handState.grabAz = 0.0;
+      handState.dialAz = 0.0;
+      handState.pinchTurnAz = 0.0;
       handState.targetAz = 0.0;
+      handState.pinchSmoothScale = null;
+      handState.lastPinchScale = null;
       handState.targetZoom = 1.0;
       requestExclusiveFullscreen();
     });
