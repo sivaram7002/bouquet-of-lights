@@ -52,78 +52,6 @@
       pointer-events: none;
     }
 
-    #titleOverlay {
-      position: fixed;
-      left: 50%;
-      bottom: clamp(32px, 4.8vh, 56px);
-      transform: translateX(-50%);
-      z-index: 3;
-      pointer-events: none;
-      text-align: center;
-      opacity: 0;
-      width: min(92vw, 760px);
-    }
-
-    #titleOverlay .ornament {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      margin: 0 auto 10px auto;
-      opacity: 0.9;
-    }
-
-    #titleOverlay .hairline {
-      width: clamp(64px, 12vw, 130px);
-      height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 232, 200, 0.78), transparent);
-      box-shadow: 0 0 12px rgba(255, 199, 119, 0.55);
-    }
-
-    #titleOverlay .spark {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #ffc777;
-      box-shadow: 0 0 10px #ffc777, 0 0 22px #ff4d88;
-    }
-
-    #titleOverlay h1 {
-      font-family: 'Georgia', 'Palatino Linotype', serif;
-      font-weight: 400;
-      font-size: clamp(28px, 4.0vw, 54px);
-      letter-spacing: 0.04em;
-      color: #fff5ea;
-      text-shadow:
-        0 0 14px rgba(255, 199, 119, 0.72),
-        0 0 34px rgba(255, 77, 136, 0.55),
-        0 0 64px rgba(255, 77, 136, 0.28);
-      white-space: nowrap;
-      margin-bottom: 8px;
-    }
-
-    #titleOverlay .quote {
-      font-family: 'Georgia', 'Palatino Linotype', serif;
-      font-style: italic;
-      font-weight: 400;
-      font-size: clamp(14px, 1.75vw, 20px);
-      line-height: 1.5;
-      letter-spacing: 0.025em;
-      color: rgba(255, 232, 200, 0.94);
-      text-shadow:
-        0 0 12px rgba(255, 77, 136, 0.55),
-        0 0 26px rgba(255, 199, 119, 0.35);
-      opacity: 0;
-    }
-
-    #titleOverlay .quote-sub {
-      display: block;
-      margin-top: 2px;
-      font-size: clamp(12px, 1.35vw, 15.5px);
-      color: rgba(255, 199, 119, 0.88);
-      letter-spacing: 0.06em;
-    }
-
     #hud {
       position: fixed;
       top: 44px;
@@ -139,9 +67,9 @@
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       font-family: 'Consolas', 'Cascadia Code', monospace;
-      font-size: 12px;
-      color: rgba(255, 232, 200, 0.85);
-      opacity: 0.78;
+      font-size: 11.5px;
+      color: rgba(255, 232, 200, 0.88);
+      opacity: 0.80;
       transition: opacity 0.25s ease;
     }
 
@@ -151,28 +79,10 @@
 
     #hud button {
       appearance: none;
-      border: 1px solid rgba(255, 77, 136, 0.38);
-      background: rgba(255, 77, 136, 0.14);
-      color: #ffe8c8;
-      padding: 4px 10px;
-      border-radius: 999px;
+      cursor: pointer;
       font-family: inherit;
       font-size: 11.5px;
-      cursor: pointer;
-      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
-    }
-
-    #hud button:hover {
-      background: rgba(255, 77, 136, 0.32);
-      border-color: rgba(255, 199, 119, 0.65);
-      transform: translateY(-1px);
-    }
-
-    #hud .stage-label {
-      padding: 0 6px;
-      color: #ffc777;
-      min-width: 118px;
-      text-align: center;
+      transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
     }
 
     #hud .palette-divider {
@@ -183,8 +93,8 @@
     }
 
     #hud .swatch {
-      width: 15px;
-      height: 15px;
+      width: 16px;
+      height: 16px;
       padding: 0;
       border-radius: 50%;
       border: 1.5px solid rgba(255, 255, 255, 0.35);
@@ -192,24 +102,59 @@
       flex-shrink: 0;
     }
 
+    #hud .swatch:hover {
+      transform: scale(1.12);
+      border-color: rgba(255, 232, 200, 0.85);
+    }
+
     #hud .swatch.active {
       border-color: #ffffff;
       box-shadow: 0 0 10px rgba(255, 232, 200, 0.9);
-      transform: scale(1.15);
+      transform: scale(1.16);
     }
 
-    #hint {
-      position: fixed;
-      left: 18px;
-      bottom: 10px;
-      z-index: 10;
-      font-family: 'Consolas', 'Cascadia Code', monospace;
-      font-size: 10.5px;
-      color: rgba(255, 232, 200, 0.42);
-      opacity: 0;
-      pointer-events: none;
-      letter-spacing: 0.03em;
-      transition: opacity 0.3s ease;
+    #hud .auto-mix-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(255, 199, 119, 0.34);
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffe8c8;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    #hud .auto-mix-btn:hover {
+      background: rgba(255, 199, 119, 0.18);
+      border-color: rgba(255, 199, 119, 0.68);
+      transform: translateY(-1px);
+    }
+
+    #hud .auto-mix-btn.active {
+      background: linear-gradient(135deg, rgba(255, 77, 136, 0.34), rgba(255, 199, 119, 0.28));
+      border-color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 199, 119, 0.48), 0 0 20px rgba(255, 77, 136, 0.28);
+      color: #ffffff;
+    }
+
+    #hud .auto-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: conic-gradient(#ff4d88, #4da6ff, #b566ff, #2ee69d, #ff6a33, #ff4d88);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      flex-shrink: 0;
+    }
+
+    #hud .auto-mix-btn.active .auto-dot {
+      animation: spinHue 3.2s linear infinite;
+      box-shadow: 0 0 8px rgba(255, 232, 200, 0.75);
+    }
+
+    @keyframes spinHue {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
     }
   </style>
 </head>
@@ -217,30 +162,13 @@
   <canvas id="glCanvas"></canvas>
   <canvas id="codeCanvas"></canvas>
 
-  <div id="titleOverlay">
-    <div class="ornament">
-      <div class="hairline"></div>
-      <div class="spark"></div>
-      <div class="hairline"></div>
-    </div>
-    <h1>Bouquet of Lights</h1>
-    <p class="quote" id="quoteEl">
-      &ldquo;A flower which never fades out &mdash; woven in light, forever in bloom.&rdquo;
-      <span class="quote-sub">Written in math &amp; stardust, for you</span>
-    </p>
-  </div>
-
   <div id="hud">
-    <span class="stage-label" id="stageLabel">01 / Python IDE</span>
-    <button id="btnReplay" title="Replay from Python code">Replay</button>
-    <button id="btnPlayPause" title="Pause / Resume">Pause</button>
-    <button id="btnGoldDna" title="Jump to Golden DNA Swirl">Gold DNA</button>
-    <button id="btnSkip" title="Jump to Bouquet">Bouquet</button>
-    <span class="palette-divider"></span>
     <div id="paletteSwatches" style="display:flex;align-items:center;gap:6px;" title="Choose Colour Template"></div>
+    <span class="palette-divider"></span>
+    <button id="btnAutoMix" class="auto-mix-btn" type="button" title="Toggle Automatic Dynamic Colour Mix" aria-pressed="false">
+      <span class="auto-dot"></span>Auto Mix
+    </button>
   </div>
-
-  <div id="hint">Drag to orbit &middot; Scroll to zoom &middot; Double-click to reset camera</div>
 
   <script>
     // =========================================================================
@@ -290,7 +218,8 @@
       return [Math.pow(r, 2.2), Math.pow(g, 2.2), Math.pow(b, 2.2)];
     }
 
-    let PALETTE = COLORS.map(hexToLinear);
+    const TEMPLATE_PALS = COLOR_TEMPLATES.map((tpl) => tpl.colors.map(hexToLinear));
+    let PALETTE = TEMPLATE_PALS[0].map((c) => c.slice());
 
     // Role-based linear RGB evaluator shared by initial build & instant template switching
     function evaluateRoleRgb(role, sub, mixT, pal, outBc, outRc, idx3) {
@@ -2506,10 +2435,6 @@
     const glCanvas = document.getElementById("glCanvas");
     const codeCanvas = document.getElementById("codeCanvas");
     const codeCtx = codeCanvas.getContext("2d");
-    const titleOverlay = document.getElementById("titleOverlay");
-    const quoteEl = document.getElementById("quoteEl");
-    const hintEl = document.getElementById("hint");
-    const stageLabel = document.getElementById("stageLabel");
 
     const gl = glCanvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
     if (!gl) {
@@ -2721,20 +2646,19 @@
     });
 
     let simTime = 0.0;
-    let playing = true;
     let lastFrameMs = performance.now();
-    const btnReplay = document.getElementById("btnReplay");
-    const btnPlayPause = document.getElementById("btnPlayPause");
-    const btnGoldDna = document.getElementById("btnGoldDna");
-    const btnSkip = document.getElementById("btnSkip");
+    let activeTemplateIdx = 0;
+    let autoMix = false;
+    let autoStartMs = 0.0;
+    let autoStartTemplate = 0;
+    let lastAutoUploadMs = 0.0;
+
     const swatchesEl = document.getElementById("paletteSwatches");
+    const btnAutoMix = document.getElementById("btnAutoMix");
 
-    function applyColorTemplate(tplIndex) {
-      const tpl = COLOR_TEMPLATES[tplIndex];
-      PALETTE = tpl.colors.map(hexToLinear);
-
+    function uploadPaletteColors(pal) {
       for (let i = 0; i < geo.bouquetCount; i++) {
-        evaluateRoleRgb(geo.bRole[i], geo.bSub[i], geo.bMix[i], PALETTE, geo.aBaseCol, geo.aRimCol, i * 3);
+        evaluateRoleRgb(geo.bRole[i], geo.bSub[i], geo.bMix[i], pal, geo.aBaseCol, geo.aRimCol, i * 3);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, bufBaseCol);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.aBaseCol);
@@ -2742,36 +2666,70 @@
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.aRimCol);
 
       for (let i = 0; i < geo.snowCount; i++) {
-        evaluateRoleRgb(8, geo.sSub[i], 0.0, PALETTE, geo.snowCol, null, i * 3);
+        evaluateRoleRgb(8, geo.sSub[i], 0.0, pal, geo.snowCol, null, i * 3);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, bufSnowCol);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.snowCol);
 
       for (let i = 0; i < geo.fallCount; i++) {
-        evaluateRoleRgb(geo.fRole[i], geo.fSub[i], 0.5, PALETTE, geo.fallCol, null, i * 3);
+        evaluateRoleRgb(geo.fRole[i], geo.fSub[i], 0.5, pal, geo.fallCol, null, i * 3);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, bufFallCol);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, geo.fallCol);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    }
 
-      // Update swatch active rings + title highlight accents
+    function syncHudSelection() {
       Array.from(swatchesEl.children).forEach((el, idx) => {
-        el.classList.toggle("active", idx === tplIndex);
+        el.classList.toggle("active", !autoMix && idx === activeTemplateIdx);
       });
-      const cPink = tpl.colors[0];
-      const cGold = tpl.colors[2];
-      titleOverlay.querySelector("h1").style.textShadow =
-        `0 0 14px ${cGold}b8, 0 0 34px ${cPink}8c, 0 0 64px ${cPink}47`;
-      quoteEl.style.textShadow = `0 0 12px ${cPink}8c, 0 0 26px ${cGold}59`;
-      const sparkEl = titleOverlay.querySelector(".spark");
-      if (sparkEl) {
-        sparkEl.style.background = cGold;
-        sparkEl.style.boxShadow = `0 0 10px ${cGold}, 0 0 22px ${cPink}`;
+      btnAutoMix.classList.toggle("active", autoMix);
+      btnAutoMix.setAttribute("aria-pressed", autoMix ? "true" : "false");
+    }
+
+    function applyColorTemplate(tplIndex) {
+      autoMix = false;
+      activeTemplateIdx = tplIndex;
+      const src = TEMPLATE_PALS[tplIndex];
+      for (let k = 0; k < src.length; k++) {
+        PALETTE[k][0] = src[k][0];
+        PALETTE[k][1] = src[k][1];
+        PALETTE[k][2] = src[k][2];
       }
+      uploadPaletteColors(PALETTE);
+      syncHudSelection();
+    }
+
+    function updateAutoMix(now) {
+      if (!autoMix || now - lastAutoUploadMs < 32) return;
+      lastAutoUploadMs = now;
+
+      const SEGMENT_SEC = 3.6;
+      const HOLD_FRAC = 0.14;
+      const elapsed = Math.max(0.0, (now - autoStartMs) * 0.001);
+      const segPos = elapsed / SEGMENT_SEC;
+      const segIdx = Math.floor(segPos);
+      const localT = segPos - segIdx;
+      const blend = localT <= HOLD_FRAC ? 0.0 : smootherstep(HOLD_FRAC, 1.0, localT);
+
+      const n = TEMPLATE_PALS.length;
+      const idxA = (autoStartTemplate + segIdx) % n;
+      const idxB = (idxA + 1) % n;
+      const palA = TEMPLATE_PALS[idxA];
+      const palB = TEMPLATE_PALS[idxB];
+
+      for (let k = 0; k < PALETTE.length; k++) {
+        PALETTE[k][0] = palA[k][0] + (palB[k][0] - palA[k][0]) * blend;
+        PALETTE[k][1] = palA[k][1] + (palB[k][1] - palA[k][1]) * blend;
+        PALETTE[k][2] = palA[k][2] + (palB[k][2] - palA[k][2]) * blend;
+      }
+      activeTemplateIdx = blend < 0.5 ? idxA : idxB;
+      uploadPaletteColors(PALETTE);
     }
 
     COLOR_TEMPLATES.forEach((tpl, idx) => {
       const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "swatch" + (idx === 0 ? " active" : "");
       btn.title = `Palette: ${tpl.name}`;
       btn.setAttribute("aria-label", `Colour template: ${tpl.name}`);
@@ -2780,27 +2738,14 @@
       swatchesEl.appendChild(btn);
     });
 
-    btnReplay.addEventListener("click", () => {
-      simTime = 0.0;
-      orbitAz = 0.0;
-      orbitEl = 0.0;
-      orbitZoom = 1.0;
-      playing = true;
-      btnPlayPause.textContent = "Pause";
-    });
-    btnPlayPause.addEventListener("click", () => {
-      playing = !playing;
-      btnPlayPause.textContent = playing ? "Pause" : "Play";
-    });
-    btnGoldDna.addEventListener("click", () => {
-      simTime = 18.0;
-      playing = true;
-      btnPlayPause.textContent = "Pause";
-    });
-    btnSkip.addEventListener("click", () => {
-      simTime = 20.8;
-      playing = true;
-      btnPlayPause.textContent = "Pause";
+    btnAutoMix.addEventListener("click", () => {
+      autoMix = !autoMix;
+      if (autoMix) {
+        autoStartTemplate = activeTemplateIdx;
+        autoStartMs = performance.now();
+        lastAutoUploadMs = 0.0;
+      }
+      syncHudSelection();
     });
 
     function runBlurPass(srcTex, dstFbo, dirX, dirY, threshold) {
@@ -2817,23 +2762,15 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    function updateStageLabel(t) {
-      if (t < 4.35) stageLabel.textContent = "01 / Python IDE";
-      else if (t < 9.6) stageLabel.textContent = "02 / Color Shift";
-      else if (t < 13.2) stageLabel.textContent = "03 / Blooming";
-      else if (t < 17.8) stageLabel.textContent = "04 / Top View";
-      else if (t < 20.8) stageLabel.textContent = "05 / Gold DNA";
-      else stageLabel.textContent = "06 / Forever";
-    }
-
     function tick(now) {
       requestAnimationFrame(tick);
       const dt = Math.min(0.05, (now - lastFrameMs) * 0.001);
       lastFrameMs = now;
-      if (playing) simTime += dt;
+      simTime += dt;
+
+      updateAutoMix(now);
 
       const t = simTime;
-      updateStageLabel(t);
 
       // 1) Full-Screen Pure Black Python IDE (0 -> 4.45s) -> smooth crossfade into particles
       const charProgress = smootherstep(0.15, 3.65, t) * TOTAL_CODE_CHARS;
@@ -2867,10 +2804,6 @@
       const bgReveal = smoothstep(4.45, 7.60, t);
       const transColorPhase = t < 4.4 ? 0.0 : Math.min(1.0, (t - 4.4) / 5.2);
       const transShift = t >= 4.4 && t <= 9.6 ? Math.sin(Math.PI * transColorPhase) : 0.0;
-
-      titleOverlay.style.opacity = t >= 20.8 ? String(smootherstep(20.8, 22.6, t)) : "0";
-      quoteEl.style.opacity = t >= 21.3 ? String(smootherstep(21.3, 23.6, t)) : "0";
-      hintEl.style.opacity = t >= 9.6 ? String(smoothstep(9.6, 11.2, t)) : "0";
 
       const codeParticlesVis = smoothstep(4.30, 4.95, t);
 
