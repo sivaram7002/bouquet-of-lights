@@ -3328,7 +3328,13 @@
       targetAz: 0.0,
       openAz: 0.0,
       grabAz: 0.0,
+      dialAz: 0.0,
       lastClosedPalmX: null,
+      lastKnobAng: null,
+      dialAnchorX: null,
+      dialAnchorY: null,
+      lastDialVx: null,
+      lastDialVy: null,
       targetEl: 0.0,
       targetZoom: 1.0,
       targetBloom: 1.0,
@@ -3344,7 +3350,6 @@
       twoHandAnchorSpan: null,
       twoHandAnchorZoom: 1.0,
       twoHandZoomLocked: false,
-      lastTwistAngle: null,
       lastPalmX: null,
       lastMotionMs: 0,
       peaceHoldFrames: 0,
@@ -3441,6 +3446,9 @@
       const fPnk = fingerRatios(lm, 20, 18, wrist, palmSize);
       const avgExt = (fIdx.tipDist + fMid.tipDist + fRng.tipDist + fPnk.tipDist) * 0.25;
       const openness = Math.max(0.0, Math.min(1.0, (avgExt - 1.08) / 0.78));
+      const isPeace = fIdx.up && fMid.up && fRng.curled && fPnk.curled;
+      const isDialPoint = fIdx.up && fMid.curled && fRng.curled && fPnk.curled;
+
       if (openness < 0.28 && simTime >= 5.0) {
         handState.isClosedFist = true;
         handState.targetSplash = 1.0;
@@ -3453,6 +3461,11 @@
           }
         }
         handState.lastClosedPalmX = palmX;
+      } else if (isDialPoint) {
+        handState.isClosedFist = false;
+        handState.lastClosedPalmX = null;
+        handState.targetSplash = 0.0;
+        handState.targetBloom = 1.0;
       } else if (openness > 0.56) {
         handState.isClosedFist = false;
         handState.lastClosedPalmX = null;
@@ -3472,9 +3485,59 @@
         }
         handState.lastClosedPalmX = palmX;
       }
-      handState.targetAz = handState.openAz + handState.grabAz;
 
-      const isPeace = fIdx.up && fMid.up && fRng.curled && fPnk.curled;
+      // Dial-like 360 control:
+      // A) Rotary air-dial circle traced with pointing index finger (chord-gated total turning angle)
+      if (isDialPoint) {
+        const ptX = 1.0 - lm[8].x;
+        const ptY = 1.0 - lm[8].y;
+        if (handState.dialAnchorX === null) {
+          handState.dialAnchorX = ptX;
+          handState.dialAnchorY = ptY;
+          handState.lastDialVx = null;
+          handState.lastDialVy = null;
+        } else {
+          const vx = ptX - handState.dialAnchorX;
+          const vy = ptY - handState.dialAnchorY;
+          if (vx * vx + vy * vy >= 0.000256) {
+            if (handState.lastDialVx !== null) {
+              const dCircle = Math.atan2(
+                handState.lastDialVx * vy - handState.lastDialVy * vx,
+                handState.lastDialVx * vx + handState.lastDialVy * vy
+              );
+              if (Math.abs(dCircle) < 1.35) {
+                handState.dialAz += dCircle * 1.35;
+              }
+            }
+            handState.lastDialVx = vx;
+            handState.lastDialVy = vy;
+            handState.dialAnchorX = ptX;
+            handState.dialAnchorY = ptY;
+          }
+        }
+        handState.lastKnobAng = null;
+      } else {
+        handState.dialAnchorX = null;
+        handState.dialAnchorY = null;
+        handState.lastDialVx = null;
+        handState.lastDialVy = null;
+
+        // B) Wrist / hand-knob dial twist (turn hand clockwise/CCW like turning a dial knob for 360 control)
+        const knobAng = Math.atan2(-(midMcp.y - wrist.y), wrist.x - midMcp.x);
+        if (handState.lastKnobAng !== null) {
+          const dKnob = Math.atan2(
+            Math.sin(knobAng - handState.lastKnobAng),
+            Math.cos(knobAng - handState.lastKnobAng)
+          );
+          if (Math.abs(dKnob) > 0.012 && Math.abs(dKnob) < 0.45) {
+            const trimmed = dKnob > 0 ? dKnob - 0.012 : dKnob + 0.012;
+            handState.dialAz += trimmed * 3.2;
+          }
+        }
+        handState.lastKnobAng = knobAng;
+      }
+
+      handState.targetAz = handState.openAz + handState.grabAz + handState.dialAz;
 
       // 3) Zoom In & Zoom Out (2-hand spread/bring-together OR 1-hand pinch/wide-spread, gated away from closed fist & peace)
       if (secondLm && !handState.isClosedFist) {
@@ -3522,29 +3585,21 @@
         handState.peaceHoldFrames = 0;
       }
 
-      // 5) Raised open palm twist / swipe -> Trigger Golden DNA swirl wave
+      // 5) Raised open palm horizontal swipe -> Trigger Golden DNA swirl wave
       if (openness > 0.62) {
-        const twistAng = Math.atan2(pnkMcp.y - idxMcp.y, pnkMcp.x - idxMcp.x);
-        if (handState.lastTwistAngle !== null && handState.lastPalmX !== null) {
+        if (handState.lastPalmX !== null) {
           const dtM = (nowMs - handState.lastMotionMs) * 0.001;
           if (dtM > 0.03 && dtM < 0.45) {
-            const dAng = Math.atan2(
-              Math.sin(twistAng - handState.lastTwistAngle),
-              Math.cos(twistAng - handState.lastTwistAngle)
-            );
-            const angVel = Math.abs(dAng) / dtM;
             const swipeVel = Math.abs(palmX - handState.lastPalmX) / dtM;
-            if ((angVel > 1.85 || swipeVel > 0.72) && nowMs - handState.lastDnaTriggerMs > 3600 && simTime >= 5.0) {
+            if (swipeVel > 0.72 && nowMs - handState.lastDnaTriggerMs > 3600 && simTime >= 5.0) {
               dnaManualTimer = 0.0;
               handState.lastDnaTriggerMs = nowMs;
             }
           }
         }
-        handState.lastTwistAngle = twistAng;
         handState.lastPalmX = palmX;
         handState.lastMotionMs = nowMs;
       } else {
-        handState.lastTwistAngle = null;
         handState.lastPalmX = null;
       }
     }
@@ -3570,13 +3625,19 @@
         const decayK = 1.0 - Math.exp(-1.1 * dt);
         handState.openAz += (0.0 - handState.openAz) * decayK;
         handState.grabAz += (0.0 - handState.grabAz) * decayK;
-        handState.targetAz = handState.openAz + handState.grabAz;
+        handState.dialAz += (0.0 - handState.dialAz) * decayK;
+        handState.targetAz = handState.openAz + handState.grabAz + handState.dialAz;
         handState.targetEl += (0.0 - handState.targetEl) * decayK;
         handState.targetZoom += (1.0 - handState.targetZoom) * decayK;
         handState.bloomMix += (0.0 - handState.bloomMix) * (1.0 - Math.exp(-1.4 * dt));
         handState.twoHandAnchorSpan = null;
         handState.twoHandZoomLocked = false;
         handState.lastClosedPalmX = null;
+        handState.lastKnobAng = null;
+        handState.dialAnchorX = null;
+        handState.dialAnchorY = null;
+        handState.lastDialVx = null;
+        handState.lastDialVy = null;
         if (nowMs - handState.lastSeenMs > 1800) {
           handState.isClosedFist = false;
           handState.targetSplash = 0.0;
@@ -3636,6 +3697,7 @@
         orbitZoom = 1.0;
         handState.openAz = 0.0;
         handState.grabAz = 0.0;
+        handState.dialAz = 0.0;
         handState.targetAz = 0.0;
         handState.targetZoom = 1.0;
         handState.twoHandZoomLocked = false;
